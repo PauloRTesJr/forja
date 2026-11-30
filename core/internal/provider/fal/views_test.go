@@ -10,39 +10,105 @@ import (
 	"forja/internal/store"
 )
 
+// labeledSchema is shaped like Hunyuan 3D v3.6's: the front in image_url and the side views in
+// view_images, a nullable list of {view, image_url} whose views include some Forja lacks.
+func labeledSchema(endpoint string) map[string]any {
+	in := map[string]any{"type": "object", "required": []any{"image_url"}, "properties": props(
+		"image_url", str,
+		"enable_pbr", boolean,
+		"view_images", map[string]any{"anyOf": []any{
+			map[string]any{"type": "array", "maxItems": 7, "items": map[string]any{"$ref": "#/components/schemas/ViewImage"}},
+			map[string]any{"type": "null"},
+		}},
+	)}
+	doc := schema(endpoint, in, map[string]any{"type": "object", "properties": props("model_glb", fileRef)})
+	doc["components"].(map[string]any)["schemas"].(map[string]any)["ViewImage"] = map[string]any{
+		"type": "object", "required": []any{"view", "image_url"}, "properties": props(
+			"view", map[string]any{"type": "string", "enum": []any{"back", "left", "right", "top", "bottom", "left_front", "right_front"}},
+			"image_url", str,
+		)}
+	return doc
+}
+
 func TestMultiViewSchemasMapEachViewToItsField(t *testing.T) {
 	glb := map[string]any{"type": "object", "properties": props("model_glb", fileRef)}
 	perView := MapSchema("a/mv", schema("a/mv", map[string]any{"type": "object",
 		"required":   []any{"front_image_url", "left_image_url", "back_image_url"},
 		"properties": props("front_image_url", str, "back_image_url", str, "left_image_url", str, "right_image_url", str),
 	}, glb))
-	if perView.Problem != "" || perView.Image != "front_image_url" || perView.Views["right"] != "right_image_url" ||
-		strings.Join(perView.ViewsRequired, ",") != "left,back" {
+	if perView.Problem != "" || strings.Join(perView.Layout.Required(), ",") != "left,back" {
 		t.Fatalf("per view: %+v", perView)
 	}
+	body := map[string]any{}
+	perView.Layout.Fill(body, map[string]string{"front": "F", "right": "R", "top": "T"})
+	if len(body) != 2 || body["front_image_url"] != "F" || body["right_image_url"] != "R" {
+		t.Fatalf("per view body %v", body)
+	}
+
 	list := MapSchema("a/list", schema("a/list", map[string]any{"type": "object", "required": []any{"image_urls"},
 		"properties": props("image_urls", map[string]any{"type": "array", "items": str})}, glb))
-	if list.Problem != "" || !list.ImageList || len(list.ViewsRequired) != 0 {
+	if list.Problem != "" || len(list.Layout.Required()) != 0 {
 		t.Fatalf("list: %+v", list)
 	}
-	e := &entry{Spec: list, Name: "list"}
-	if m := e.model(); strings.Join(m.Views, ",") != "front,left,back,right" {
-		t.Fatalf("a list takes every view: %v", m.Views)
+	body = map[string]any{}
+	list.Layout.Fill(body, map[string]string{"back": "B", "front": "F", "left": "L"})
+	if got, _ := body["image_urls"].([]string); strings.Join(got, ",") != "F,L,B" {
+		t.Fatalf("a list sends the front first, then the views in order: %v", body)
 	}
-	e = &entry{Spec: perView, Name: "per view"}
-	if m := e.model(); strings.Join(m.Views, ",") != "front,left,back,right" || strings.Join(m.ViewsRequired, ",") != "left,back" {
-		t.Fatalf("per view model %v %v", m.Views, m.ViewsRequired)
+
+	labeled := MapSchema("a/labeled", labeledSchema("a/labeled"))
+	if labeled.Problem != "" || len(labeled.Layout.Required()) != 0 || labeled.Fixed["enable_pbr"] != true {
+		t.Fatalf("labeled: %+v", labeled)
+	}
+	body = map[string]any{}
+	labeled.Layout.Fill(body, map[string]string{"front": "F"})
+	if len(body) != 1 || body["image_url"] != "F" {
+		t.Fatalf("without side views the list is left out: %v", body)
+	}
+	labeled.Layout.Fill(body, map[string]string{"front": "F", "right": "R", "back": "B"})
+	items, _ := body["view_images"].([]map[string]string)
+	if len(items) != 2 || items[0]["view"] != "back" || items[0]["image_url"] != "B" || items[1]["view"] != "right" {
+		t.Fatalf("labeled body %v", body)
+	}
+
+	for name, spec := range map[string]Spec{"list": list, "per view": perView, "labeled": labeled} {
+		if m := (&entry{Spec: spec, Name: name}).model(); strings.Join(m.Views, ",") != "front,left,back,right" {
+			t.Errorf("%s reads every view: %v", name, m.Views)
+		}
+	}
+	if m := (&entry{Spec: perView}).model(); strings.Join(m.ViewsRequired, ",") != "left,back" {
+		t.Errorf("per view requires %v", m.ViewsRequired)
 	}
 }
 
-func TestARunSendsEachViewToItsField(t *testing.T) {
+// A labeled list whose views name none of Forja's cannot carry side views: the endpoint is
+// read as taking the front alone.
+func TestALabeledListWithoutForjasViewsTakesTheFrontAlone(t *testing.T) {
+	doc := labeledSchema("a/top")
+	item := doc["components"].(map[string]any)["schemas"].(map[string]any)["ViewImage"].(map[string]any)
+	item["properties"].(map[string]any)["view"] = map[string]any{"type": "string", "enum": []any{"top", "bottom"}}
+	spec := MapSchema("a/top", doc)
+	if spec.Problem != "" || strings.Join(spec.Layout.Views(), ",") != "front" {
+		t.Fatalf("%+v", spec)
+	}
+	if m := (&entry{Spec: spec}).model(); m.Views != nil {
+		t.Fatalf("a single-image model lists no views: %v", m.Views)
+	}
+}
+
+func runFake(t *testing.T, model string) (*Provider, *store.Store, *fakeFal) {
 	f := newFake(t)
 	st, err := store.Open(filepath.Join(t.TempDir(), "store"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := New("fal", key, []string{"fal-ai/fake-mv"}, st)
+	p := New("fal", key, []string{model}, st)
 	p.API, p.Queue = f.URL, f.URL
+	return p, st, f
+}
+
+func TestARunSendsEachViewToItsField(t *testing.T) {
+	p, st, f := runFake(t, "fal-ai/fake-mv")
 	ctx := context.Background()
 	models, err := p.Models(ctx)
 	if err != nil || len(models) != 1 || strings.Join(models[0].ViewsRequired, ",") != "back" {
@@ -66,6 +132,33 @@ func TestARunSendsEachViewToItsField(t *testing.T) {
 	backURI, _ := f.body["back_image_url"].(string)
 	if !strings.HasPrefix(frontURI, "data:image/png;base64,") || !strings.HasPrefix(backURI, "data:image/png;base64,") ||
 		frontURI == backURI || f.body["left_image_url"] != nil {
+		t.Fatalf("body %v", f.body)
+	}
+}
+
+func TestARunSendsSideViewsAsALabeledList(t *testing.T) {
+	p, st, f := runFake(t, "fal-ai/fake-labeled")
+	ctx := context.Background()
+	models, err := p.Models(ctx)
+	if err != nil || len(models) != 1 || strings.Join(models[0].Views, ",") != "front,left,back,right" {
+		t.Fatalf("models %+v %v", models, err)
+	}
+	front, _ := st.PutBytes([]byte("\x89PNG front"))
+	left, _ := st.PutBytes([]byte("\x89PNG left"))
+	shape := engineapi.StageSpec{ID: "shape", Use: "shape", Model: "fal-ai/fake-labeled",
+		Inputs: []string{left, front}, Views: []string{"left", "front"}}
+	run, err := p.Run(ctx, engineapi.RunRequest{Stages: []engineapi.StageSpec{shape}}, make(chan engineapi.Event, 16))
+	if err != nil || run.Status != "succeeded" {
+		t.Fatalf("run %+v %v", run, err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	items, _ := f.body["view_images"].([]any)
+	item, _ := items[0].(map[string]any)
+	frontURI, _ := f.body["image_url"].(string)
+	leftURI, _ := item["image_url"].(string)
+	if len(items) != 1 || item["view"] != "left" || !strings.HasPrefix(leftURI, "data:image/png;base64,") ||
+		!strings.HasPrefix(frontURI, "data:image/png;base64,") || frontURI == leftURI || f.body["enable_pbr"] != true {
 		t.Fatalf("body %v", f.body)
 	}
 }

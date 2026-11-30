@@ -52,10 +52,11 @@ var (
 
 func TestSchemasMapOntoStages(t *testing.T) {
 	oneShot := MapSchema("a/one", schema("a/one",
-		map[string]any{"type": "object", "required": []any{"image_url"}, "properties": props("image_url", str, "seed", seed, "should_texture", boolean)},
+		map[string]any{"type": "object", "required": []any{"image_url"}, "properties": props("image_url", str, "seed", seed, "should_texture", boolean, "enable_pbr", boolean)},
 		map[string]any{"type": "object", "properties": props("model_glb", fileRef, "thumbnail", map[string]any{"anyOf": []any{fileRef, map[string]any{"type": "null"}}})}))
-	if oneShot.Problem != "" || oneShot.Image != "image_url" || oneShot.Output != "model_glb" || oneShot.Seed != "seed" ||
-		oneShot.Fixed["should_texture"] != true || strings.Join(oneShot.Tasks, ",") != "shape,texture" {
+	if oneShot.Problem != "" || strings.Join(oneShot.Layout.Fields(), ",") != "image_url" || strings.Join(oneShot.Layout.Views(), ",") != "front" ||
+		oneShot.Output != "model_glb" || oneShot.Seed != "seed" || oneShot.Fixed["should_texture"] != true || oneShot.Fixed["enable_pbr"] != true ||
+		strings.Join(oneShot.Tasks, ",") != "shape,texture" {
 		t.Fatalf("one shot: %+v", oneShot)
 	}
 	retexture := MapSchema("a/re", schema("a/re",
@@ -145,11 +146,15 @@ func (f *fakeFal) serve(w http.ResponseWriter, r *http.Request) {
 				in = map[string]any{"type": "object", "required": []any{"front_image_url", "back_image_url"},
 					"properties": props("front_image_url", str, "back_image_url", str, "left_image_url", str)}
 			}
+			doc := schema(id, in, map[string]any{"type": "object", "properties": out})
+			if id == "fal-ai/fake-labeled" {
+				doc = labeledSchema(id)
+			}
 			models = append(models, map[string]any{"endpoint_id": id, "metadata": map[string]any{"display_name": "Fake " + id, "license_type": "commercial"},
-				"openapi": schema(id, in, map[string]any{"type": "object", "properties": out})})
+				"openapi": doc})
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"models": models, "has_more": false})
-	case r.Method == http.MethodPost && (r.URL.Path == "/fal-ai/fake-3d" || r.URL.Path == "/fal-ai/fake-mv"):
+	case r.Method == http.MethodPost && (r.URL.Path == "/fal-ai/fake-3d" || r.URL.Path == "/fal-ai/fake-mv" || r.URL.Path == "/fal-ai/fake-labeled"):
 		f.mu.Lock()
 		_ = json.NewDecoder(r.Body).Decode(&f.body)
 		f.mu.Unlock()

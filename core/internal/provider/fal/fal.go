@@ -41,6 +41,7 @@ var Recommended = []struct {
 	ID   string
 	Rank int
 }{
+	{"hunyuan-3d/v3.6/image-to-3d", 32},
 	{"fal-ai/hunyuan-3d/v3.1/pro/image-to-3d", 30},
 	{"fal-ai/trellis-2", 28},
 	{"tripo3d/p2/image-to-3d", 27},
@@ -464,18 +465,15 @@ func (e *entry) model() engineapi.Model {
 			Restrictions: []string{}, URL: "https://fal.ai/models/" + e.Endpoint},
 		Params: map[string]any{}, Requires: map[string]any{},
 		Status: "ready", Device: &hosted, RunsOn: &hosted, Fit: "hosted", Rank: rank, Recommended: recommended,
-		Price: e.Price, Thumbnail: e.Thumbnail, AdapterVersion: "1",
+		Price: e.Price, Thumbnail: e.Thumbnail, AdapterVersion: "2",
 		// The endpoint id names the model version, as a weight revision does.
-		Weights:       engineapi.Weights{Repo: "fal.ai", Revision: e.Endpoint},
-		ViewsRequired: e.ViewsRequired,
+		Weights: engineapi.Weights{Repo: "fal.ai", Revision: e.Endpoint},
 	}
-	if e.ImageList || len(e.Views) > 0 {
-		m.Views = []string{"front"}
-		for _, v := range engineapi.Views[1:] {
-			if e.ImageList || e.Views[v] != "" {
-				m.Views = append(m.Views, v)
-			}
+	if e.Layout != nil {
+		if views := e.Layout.Views(); len(views) > 1 {
+			m.Views = views
 		}
+		m.ViewsRequired = e.Layout.Required()
 	}
 	if e.Problem != "" {
 		m.Status, m.Device, m.Tasks = "unsupported", nil, []string{}
@@ -633,7 +631,7 @@ func (p *Provider) runStage(ctx context.Context, runID string, seed int, s engin
 	if e.Seed != "" {
 		body[e.Seed] = seed
 	}
-	var list []string // the front first, then the other views, for an endpoint taking a list
+	images := map[string]string{} // view -> data URI
 	for i, in := range s.Inputs {
 		if id, ok := strings.CutPrefix(in, "stage:"); ok {
 			in = produced[id]
@@ -647,29 +645,21 @@ func (p *Provider) runStage(ctx context.Context, runID string, seed int, s engin
 			view = s.Views[i]
 		}
 		switch {
-		case kind == "image" && e.ImageList && view == "front":
-			list = append([]string{uri}, list...)
-		case kind == "image" && e.ImageList:
-			list = append(list, uri)
-		case kind == "image" && view == "front":
-			body[e.Image] = uri
-		case kind == "image" && e.Views[view] != "":
-			body[e.Views[view]] = uri
+		case kind == "image":
+			images[view] = uri
 		case kind == "mesh" && e.Mesh != "":
 			body[e.Mesh] = uri
 		}
 	}
-	if e.ImageList && len(list) > 0 {
-		body[e.Image] = list
-	}
-	if body[e.Image] == nil {
+	if images["front"] == "" {
 		return "", fmt.Errorf("stage %s has no image for %s", s.ID, e.Name)
 	}
-	for _, v := range e.ViewsRequired {
-		if body[e.Views[v]] == nil {
+	for _, v := range e.Layout.Required() {
+		if images[v] == "" {
 			return "", fmt.Errorf("%s needs the %s view; add it to the job", e.Name, v)
 		}
 	}
+	e.Layout.Fill(body, images)
 	if e.Mesh != "" && body[e.Mesh] == nil {
 		return "", fmt.Errorf("stage %s has no mesh for %s", s.ID, e.Name)
 	}
