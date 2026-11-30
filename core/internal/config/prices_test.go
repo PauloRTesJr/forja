@@ -60,7 +60,7 @@ func TestAPriceForAHostedModelIsWrittenUnderItsQuotedID(t *testing.T) {
 	path := filepath.Join(dir, "user", "config.toml")
 	os.MkdirAll(filepath.Dir(path), 0o755)
 	os.WriteFile(path, []byte("# my prices\n[prices.runpod-serverless-4090]\nusd = 0.0004 # checked in May\n"), 0o644)
-	id := "fal-ai/hunyuan-3d/v3.1/pro/image-to-3d"
+	id := "fal-ai/hyper3d/rodin/v2.5"
 	err := Edit(path, map[string]any{Key("prices", id, "usd"): 0.375, Key("prices", id, "per"): PerGeneration}, func() error {
 		_, err := Load("", nil)
 		return err
@@ -86,7 +86,32 @@ func TestAPriceForAHostedModelIsWrittenUnderItsQuotedID(t *testing.T) {
 	if err := Edit(path, map[string]any{Key("prices", id, "usd"): nil, Key("prices", id, "per"): nil}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if l, _ := Load("", nil); len(l.Prices) != 2 {
+	if l, _ := Load("", nil); l.Prices[id] != (Price{}) {
 		t.Fatalf("after removing it: %+v", l.Prices)
+	}
+}
+
+func TestAHostedModelMayCostMoreWithSideViews(t *testing.T) {
+	isolate(t)
+	l, err := Load("", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := l.Prices["hunyuan-3d/v3.6/image-to-3d"]; p.For(false) != 1.40 || p.For(true) != 2.00 {
+		t.Fatalf("v3.6 default %+v", p)
+	}
+	if p := (Price{USD: 0.5, Per: PerGeneration}); p.For(true) != 0.5 {
+		t.Fatalf("no price with views costs the same: %v", p.For(true))
+	}
+	if p := (Price{USD: 1, Per: PerHour}); p.For(false) != 0 {
+		t.Fatalf("a price by time is no price per generation: %v", p.For(false))
+	}
+	for name, bad := range map[string]map[string]any{
+		"below 0":    {"usd": 1.0, "views_usd": -1.0, "per": "generation"},
+		"per second": {"usd": 1.0, "views_usd": 2.0, "per": "second"},
+	} {
+		if _, err := Load("", map[string]any{"prices": map[string]any{"x": bad}}); err == nil || !strings.Contains(err.Error(), "prices.x.views_usd") {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

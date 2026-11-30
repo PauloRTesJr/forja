@@ -113,4 +113,10 @@ describe('priceText', () => {
     expect(priceText({ usd: 0.4, per: 'generation' })).toBe('$0.40 per image')
     expect(priceText({ usd: 0.015, per: 'units' })).toBe('$0.015 per unit')
   })
+
+  it('names the price with side views only when it differs', () => {
+    expect(priceText({ usd: 1.4, per: 'generation', views_usd: 2 })).toBe('$1.40 per image, $2.00 with side views')
+    expect(priceText({ usd: 1.4, per: 'generation', views_usd: 1.4 })).toBe('$1.40 per image')
+    expect(priceText({ usd: 1.4, per: 'generation' })).toBe('$1.40 per image')
+  })
 })

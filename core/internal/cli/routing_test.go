@@ -64,6 +64,16 @@ func TestThePriceTableIsChangedFromTheCommandLine(t *testing.T) {
 			t.Fatalf("after set %+v", p)
 		}
 	}
+	if out := h.ok("prices", "set", "some/model", "1.4", "--views-usd", "2"); !strings.Contains(out, "$1.4 per image, $2 per image with side views") {
+		t.Fatalf("set with views:\n%s", out)
+	}
+	h.okJSON(&view, "prices", "ls")
+	if p, _ := priceRow(view, "some/model"); p.ViewsUSD != 2 || p.USD != 1.4 {
+		t.Fatalf("with views %+v", p)
+	}
+	if r := h.cli("", "prices", "set", "x", "1", "--per", "second", "--views-usd", "2"); r.code != 1 || !strings.Contains(r.err, "side views") {
+		t.Fatalf("a price by time with side views: exit %d: %s", r.code, r.err)
+	}
 	if r := h.cli("", "prices", "set", "x", "1", "--per", "minute"); r.code != 1 || !strings.Contains(r.err, "per: want") {
 		t.Fatalf("a price per minute: exit %d: %s", r.code, r.err)
 	}
@@ -116,4 +126,13 @@ func TestAFallbackIsPrintedWhileAJobRuns(t *testing.T) {
 	if out := h.ok("jobs", "show", list[0].ID); !strings.Contains(out, "shape moved from lan to local: it could not be reached") {
 		t.Fatalf("jobs show:\n%s", out)
 	}
+}
+
+func priceRow(v api.PricesView, id string) (api.PriceRow, bool) {
+	for _, p := range v.Prices {
+		if p.ID == id {
+			return p, true
+		}
+	}
+	return api.PriceRow{}, false
 }

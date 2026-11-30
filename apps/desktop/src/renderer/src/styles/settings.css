@@ -245,6 +245,11 @@
 .price-item .number .input {
   width: 112px;
 }
+.price-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
 
 /* Sharing this computer's GPU. */
 .share {

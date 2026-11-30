@@ -14,6 +14,20 @@ type Price struct {
 	Label string  `toml:"label" json:"label,omitempty"`
 	USD   float64 `toml:"usd" json:"usd"`
 	Per   string  `toml:"per" json:"per"`
+	// ViewsUSD is what one generation costs when the model is sent side views too, for vendors
+	// that charge more for them; 0 when they cost the same. Only for a price per generation.
+	ViewsUSD float64 `toml:"views_usd" json:"views_usd,omitempty"`
+}
+
+// For is what one generation costs, with side views or without; 0 for a price by time.
+func (p Price) For(views bool) float64 {
+	if p.Per != PerGeneration {
+		return 0
+	}
+	if views && p.ViewsUSD > 0 {
+		return p.ViewsUSD
+	}
+	return p.USD
 }
 
 // The units a price is per.
@@ -49,6 +63,12 @@ func (c *Config) validatePrices() error {
 		}
 		if p.USD < 0 {
 			return fmt.Errorf("prices.%s.usd: %v is below 0", id, p.USD)
+		}
+		if p.ViewsUSD < 0 {
+			return fmt.Errorf("prices.%s.views_usd: %v is below 0", id, p.ViewsUSD)
+		}
+		if p.ViewsUSD > 0 && p.Per != PerGeneration {
+			return fmt.Errorf("prices.%s.views_usd: only a price per generation has one", id)
 		}
 	}
 	return nil

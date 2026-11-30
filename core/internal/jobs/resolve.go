@@ -382,7 +382,7 @@ func (r *Runner) on(ctx context.Context, cfg *config.Loaded, base Pick, id strin
 		if !has {
 			return pick, false, false, nil
 		}
-		r.describe(cfg, &pick, &m)
+		r.describe(cfg, &pick, &m, views)
 		pick.NeedsViews = m.Lacks(views)
 		pick.UnreadViews = unread(views, m.Views)
 		return pick, m.Ready(), true, nil
@@ -394,7 +394,7 @@ func (r *Runner) on(ctx context.Context, cfg *config.Loaded, base Pick, id strin
 	}
 	if m := best(e.Models, base.Use, cfg.Models.Stubs, views); m != nil {
 		pick.Model = m.ID
-		r.describe(cfg, &pick, m)
+		r.describe(cfg, &pick, m, views)
 		pick.UnreadViews = unread(views, m.Views)
 		return pick, true, false, nil
 	}
@@ -453,11 +453,17 @@ func (r *Runner) suggestReader(ctx context.Context, cfg *config.Loaded, ids []st
 }
 
 // describe copies what the job needs to know of the model into its pick. A price table entry
-// named after the model replaces the price its provider reports.
-func (r *Runner) describe(cfg *config.Loaded, pick *Pick, m *engineapi.Model) {
+// named after the model replaces the price its provider reports, at its price with side views
+// when the model reads some of the job's.
+func (r *Runner) describe(cfg *config.Loaded, pick *Pick, m *engineapi.Model, views []string) {
 	pick.ModelName, pick.Tasks, pick.Price, pick.Views = m.Name, m.Tasks, m.Price, m.Views
 	if entry, ok := cfg.Prices[m.ID]; ok {
-		pick.Price = &engineapi.Price{Amount: entry.USD, Unit: entry.Per, Currency: "USD"}
+		amount := entry.USD
+		if entry.Per == config.PerGeneration {
+			sides := slices.DeleteFunc(m.Reads(views), func(v string) bool { return v == "front" })
+			amount = entry.For(len(sides) > 0)
+		}
+		pick.Price = &engineapi.Price{Amount: amount, Unit: entry.Per, Currency: "USD"}
 	}
 	if p, ok := r.providers.Get(pick.Provider); ok {
 		pick.Paid = p.Paid()

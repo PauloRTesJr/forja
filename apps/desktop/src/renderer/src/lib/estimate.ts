@@ -64,8 +64,11 @@ export function describeNotes(stages: Stage[]): string[] {
   return stages.flatMap((s) => s.outputs.flatMap((o) => (o.note ? [`${stageName(s)}: ${o.note}.`] : [])))
 }
 
-/** A price as a person reads it: "$0.34 per hour", "$0.40 per image". */
-export function priceText(p: Pick<PriceRow, 'usd' | 'per'>): string {
+/** A price as a person reads it: "$0.34 per hour", "$1.40 per image, $2.00 with side views". */
+export function priceText(p: Pick<PriceRow, 'usd' | 'per' | 'views_usd'>): string {
   const per = p.per === PER_CALL ? 'image' : p.per.replace(/s$/, '')
-  return `$${p.usd >= 0.1 ? p.usd.toFixed(2) : Number(p.usd.toPrecision(4))} per ${per}`
+  const text = `${usdText(p.usd)} per ${per}`
+  return p.per === PER_CALL && p.views_usd && p.views_usd !== p.usd ? `${text}, ${usdText(p.views_usd)} with side views` : text
 }
+
+const usdText = (usd: number): string => `$${usd >= 0.1 ? usd.toFixed(2) : Number(usd.toPrecision(4))}`

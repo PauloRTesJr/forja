@@ -736,9 +736,11 @@ export interface PriceRow {
   usd: number
   /** A unit of the table, or the vendor's own unit for a hosted model priced another way. */
   per: string
+  /** What one generation costs when side views are sent too; absent when they cost the same. */
+  views_usd?: number
   /** The layer that set it (default, user, project…), or "vendor" for a hosted model's own price. */
   source: string
-  default?: { usd: number; per: PriceUnit; label?: string }
+  default?: { usd: number; per: PriceUnit; label?: string; views_usd?: number }
   vendor?: Price
   /** What it prices, for people. */
   for: string[]
@@ -756,7 +758,8 @@ export interface Prices {
 const pricePath = (id: string): string => `/v1/prices/${id.split('/').map(encodeURIComponent).join('/')}`
 
 export const fetchPrices = (): Promise<Prices> => api('GET', '/v1/prices')
-export const setPrice = (id: string, price: { usd: number; per: PriceUnit; label?: string }): Promise<Prices> =>
+/** Sets an entry whole: a views_usd of 0 (or none) says side views cost the same. */
+export const setPrice = (id: string, price: { usd: number; per: PriceUnit; label?: string; views_usd?: number }): Promise<Prices> =>
   api('PUT', pricePath(id), price)
 /** Removes the user's entry: a built-in one goes back to its default, a hosted model to its provider's price. */
 export const removePrice = (id: string): Promise<Prices> => api('DELETE', pricePath(id))

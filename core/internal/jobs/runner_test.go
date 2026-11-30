@@ -545,6 +545,7 @@ func TestBlenderStagesRunWhereBlenderIsAndAreRefusedWhereNoneIs(t *testing.T) {
 type hub struct {
 	*fakeProvider
 	price float64
+	views []string
 }
 
 func (h *hub) ID() string          { return "hub" }
@@ -557,6 +558,7 @@ func (h *hub) Models(context.Context) ([]engineapi.Model, error) {
 	m := model("oneshot", "shape", 50)
 	m.Tasks = []string{"shape", "texture"}
 	m.Price = &engineapi.Price{Amount: h.price, Unit: "generation", Currency: "USD"}
+	m.Views = h.views
 	return []engineapi.Model{m}, nil
 }
 

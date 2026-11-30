@@ -45,7 +45,9 @@ function PriceItem({ row }: { row: PriceRow }) {
   const known = UNITS.includes(row.per as PriceUnit)
   const per: PriceUnit = known ? (row.per as PriceUnit) : 'generation'
   const saved = (v: Prices): void => void qc.setQueryData(keys.prices, v)
-  const set = useMutation({ mutationFn: (usd: number) => setPrice(row.id, { usd, per }), onSuccess: saved })
+  const views = row.views_usd ?? 0
+  const set = useMutation({ mutationFn: (usd: number) => setPrice(row.id, { usd, per, views_usd: views }), onSuccess: saved })
+  const setViews = useMutation({ mutationFn: (v: number) => setPrice(row.id, { usd: row.usd, per, views_usd: v }), onSuccess: saved })
   const reset = useMutation({ mutationFn: () => removePrice(row.id), onSuccess: saved, onError: (e: Error) => toast(e.message, true) })
   const locked = LOCKED.has(row.source)
   const back = row.default ? priceText(row.default) : row.vendor ? `the provider's ${money(row.vendor)}` : undefined
@@ -63,17 +65,32 @@ function PriceItem({ row }: { row: PriceRow }) {
         </div>
       </div>
       <div className="setting-control">
-        <NumberInput
-          value={known ? row.usd : UNSET}
-          unit={`USD per ${unitWord[per]}`}
-          min={0}
-          max={100000}
-          noneText={known ? undefined : 'Set a price'}
-          label={`Price of ${name}, in USD per ${unitWord[per]}`}
-          disabled={locked}
-          // The field waits for the save and shows a refusal under itself.
-          onCommit={(v) => set.mutateAsync(v)}
-        />
+        <div className="price-inputs">
+          <NumberInput
+            value={known ? row.usd : UNSET}
+            unit={`USD per ${unitWord[per]}`}
+            min={0}
+            max={100000}
+            noneText={known ? undefined : 'Set a price'}
+            label={`Price of ${name}, in USD per ${unitWord[per]}`}
+            disabled={locked}
+            // The field waits for the save and shows a refusal under itself.
+            onCommit={(v) => set.mutateAsync(v)}
+          />
+          {known && per === 'generation' && (
+            <NumberInput
+              value={views}
+              unit="USD with side views"
+              min={0}
+              max={100000}
+              noneText="Same"
+              label={`Price of ${name} with side views, in USD per image`}
+              disabled={locked}
+              onCommit={(v) => setViews.mutateAsync(v)}
+              onClear={() => setViews.mutateAsync(0)}
+            />
+          )}
+        </div>
         <span className="setting-slot">
           {row.source === 'user' && (
             <button

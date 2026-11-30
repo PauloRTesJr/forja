@@ -93,3 +93,23 @@ func TestARentedEngineStampingItsRateOnItsModelsIsNotChargedTwice(t *testing.T) 
 		}
 	}
 }
+
+func TestAModelCostsItsPriceWithSideViewsOnlyWhenItReadsOne(t *testing.T) {
+	r, fp, _, _, _ := setup(t)
+	r.providers.Add(&hub{fakeProvider: fp, price: 0.02, views: []string{"front", "back"}})
+	withUser(t, "[prices.oneshot]\nusd = 1.4\nviews_usd = 2.0\nper = \"generation\"\n")
+	project := withProject(t, "[models.stages]\nshape = \"oneshot\"\n[routing.stages]\nshape = \"hub\"\n")
+	ctx := context.Background()
+	for _, c := range []struct {
+		views []string
+		usd   float64
+	}{{nil, 1.4}, {[]string{"back"}, 2.0}, {[]string{"left"}, 1.4}} {
+		est, err := r.Estimate(ctx, EstimateRequest{Preset: "draft", Project: project, Views: c.views})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if est.CostUSD != c.usd || len(est.Unpriced) != 0 {
+			t.Errorf("views %v: cost %v, want %v (unpriced %v)", c.views, est.CostUSD, c.usd, est.Unpriced)
+		}
+	}
+}

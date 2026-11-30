@@ -96,6 +96,11 @@ func (s *Server) models(w http.ResponseWriter, r *http.Request) {
 			if p, ok := s.Providers.Get(id); ok {
 				v.Paid = p.Paid()
 			}
+			// The price a job is charged: a price table entry named after the model replaces
+			// what its provider reports, at its price for the front alone.
+			if entry, ok := cfg.Prices[m.ID]; ok && v.Paid {
+				v.Price = &engineapi.Price{Amount: entry.USD, Unit: entry.Per, Currency: "USD"}
+			}
 			if at, ok := accepted[m.ID+" "+m.License.SPDX]; ok {
 				v.AcceptedAt = &at
 			}

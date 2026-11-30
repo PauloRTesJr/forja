@@ -44,16 +44,25 @@ func TestThePriceTableIsEditedFromTheAppAndKeepsComments(t *testing.T) {
 
 	raw, _ := os.ReadFile(config.UserFile())
 	os.WriteFile(config.UserFile(), append([]byte("# prices I checked myself\n"), raw...), 0o644)
-	for _, bad := range []map[string]any{{"usd": -1, "per": "generation"}, {"usd": 1, "per": "minute"}} {
+	for _, bad := range []map[string]any{{"usd": -1, "per": "generation"}, {"usd": 1, "per": "minute"},
+		{"usd": 1, "per": "generation", "views_usd": -1}, {"usd": 1, "per": "second", "views_usd": 2}} {
 		if code := call(t, ts, "PUT", "/v1/prices/fal-ai/trellis-2", bad, nil); code != 422 {
 			t.Fatalf("%v: %d", bad, code)
 		}
 	}
-	if code := call(t, ts, "PUT", "/v1/prices/fal-ai/trellis-2", map[string]any{"usd": 0.5, "per": "generation"}, &view); code != 200 {
+	if code := call(t, ts, "PUT", "/v1/prices/fal-ai/trellis-2", map[string]any{"usd": 0.5, "per": "generation", "views_usd": 0.7}, &view); code != 200 {
 		t.Fatalf("set: %d", code)
 	}
-	if p, _ := row(view, "fal-ai/trellis-2"); p.Source != "user" || p.USD != 0.5 || p.Vendor == nil || p.Vendor.Amount != 0.3 {
+	if p, _ := row(view, "fal-ai/trellis-2"); p.Source != "user" || p.USD != 0.5 || p.ViewsUSD != 0.7 || p.Vendor == nil || p.Vendor.Amount != 0.3 {
 		t.Fatalf("after setting %+v", p)
+	}
+	// The model list shows the price a job is charged, not the one the vendor reports.
+	var models []ModelView
+	call(t, ts, "GET", "/v1/models?all=1", nil, &models)
+	for _, m := range models {
+		if m.ID == "fal-ai/trellis-2" && (m.Price == nil || m.Price.Amount != 0.5 || m.Price.Unit != config.PerGeneration) {
+			t.Fatalf("listed at %+v", m.Price)
+		}
 	}
 	if raw, _ := os.ReadFile(config.UserFile()); !strings.Contains(string(raw), "# prices I checked myself") {
 		t.Fatalf("lost the comment:\n%s", raw)

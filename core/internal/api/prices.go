@@ -75,7 +75,8 @@ func (s *Server) pricesView() (*PricesView, error) {
 			usd, _ := d["usd"].(float64)
 			per, _ := d["per"].(string)
 			label, _ := d["label"].(string)
-			row.Default = &config.Price{USD: usd, Per: per, Label: label}
+			views, _ := d["views_usd"].(float64)
+			row.Default = &config.Price{USD: usd, Per: per, Label: label, ViewsUSD: views}
 		}
 		byID[id] = row
 	}
@@ -158,7 +159,23 @@ func (s *Server) priceSet(w http.ResponseWriter, r *http.Request) {
 		problem(w, 422, "per: want "+strings.Join(config.Units, ", "))
 		return
 	}
-	changes := map[string]any{config.Key("prices", id, "usd"): body.USD, config.Key("prices", id, "per"): body.Per}
+	if body.ViewsUSD < 0 || math.IsNaN(body.ViewsUSD) || math.IsInf(body.ViewsUSD, 0) {
+		problem(w, 422, "the price with side views must be a number of 0 or more")
+		return
+	}
+	if body.ViewsUSD > 0 && body.Per != config.PerGeneration {
+		problem(w, 422, "only a price per generation has a price with side views")
+		return
+	}
+	// An entry is set whole: 0 says side views cost nothing more, and is written down only
+	// where it must hide a built-in price with side views.
+	var views any
+	defaults, _ := config.Defaults()["prices"].(map[string]any)
+	if d, _ := defaults[id].(map[string]any); body.ViewsUSD > 0 || d["views_usd"] != nil {
+		views = body.ViewsUSD
+	}
+	changes := map[string]any{config.Key("prices", id, "usd"): body.USD, config.Key("prices", id, "per"): body.Per,
+		config.Key("prices", id, "views_usd"): views}
 	if label := strings.TrimSpace(body.Label); label != "" {
 		changes[config.Key("prices", id, "label")] = label
 	}
@@ -191,7 +208,7 @@ func (s *Server) priceRemove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	changes := map[string]any{}
-	for _, k := range []string{"usd", "per", "label"} {
+	for _, k := range []string{"usd", "per", "label", "views_usd"} {
 		changes[config.Key("prices", id, k)] = nil
 	}
 	if err := config.Edit(config.UserFile(), changes, validateUser); err != nil {

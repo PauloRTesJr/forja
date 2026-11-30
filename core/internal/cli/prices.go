@@ -31,7 +31,7 @@ func (a *app) pricesCmd() *cobra.Command {
 			a.print(view, func() {
 				a.table("ID\tPRICE\tFOR\tSET BY", func(row func(...any)) {
 					for _, p := range view.Prices {
-						row(p.ID, price(p.USD, p.Per), orDash(strings.Join(p.For, ", "), p.Label), p.Source)
+						row(p.ID, withViews(p.Price), orDash(strings.Join(p.For, ", "), p.Label), p.Source)
 					}
 				})
 			})
@@ -40,6 +40,7 @@ func (a *app) pricesCmd() *cobra.Command {
 	}, "GET /v1/prices"))
 
 	var per, label string
+	var views float64
 	set := calls(&cobra.Command{
 		Use:   "set <id> <usd>",
 		Short: "Set a price: forja prices set runpod-serverless-4090 0.00034 --per second",
@@ -56,16 +57,17 @@ func (a *app) pricesCmd() *cobra.Command {
 				return err
 			}
 			var view api.PricesView
-			body := config.Price{USD: usd, Per: per, Label: label}
+			body := config.Price{USD: usd, Per: per, Label: label, ViewsUSD: views}
 			if err := c.Do(context.Background(), "PUT", pricePath(args[0]), body, &view); err != nil {
 				return err
 			}
-			a.print(view, func() { a.printf("%s is now %s.\n", args[0], price(usd, per)) })
+			a.print(view, func() { a.printf("%s is now %s.\n", args[0], withViews(body)) })
 			return nil
 		},
 	}, "PUT /v1/prices/{id...}")
 	set.Flags().StringVar(&per, "per", config.PerGeneration, "what the price is per: "+strings.Join(config.Units, ", "))
 	set.Flags().StringVar(&label, "label", "", "a name for the entry, such as the GPU it rents")
+	set.Flags().Float64Var(&views, "views-usd", 0, "what one generation costs when side views are sent too (0: the same)")
 	cmd.AddCommand(set)
 
 	cmd.AddCommand(calls(&cobra.Command{
@@ -95,6 +97,14 @@ func pricePath(id string) string {
 		parts[i] = url.PathEscape(p)
 	}
 	return "/v1/prices/" + strings.Join(parts, "/")
+}
+
+// withViews is an entry's price, and its price with side views when that differs.
+func withViews(p config.Price) string {
+	if p.ViewsUSD > 0 && p.ViewsUSD != p.USD && p.Per == config.PerGeneration {
+		return price(p.USD, p.Per) + ", " + price(p.ViewsUSD, p.Per) + " with side views"
+	}
+	return price(p.USD, p.Per)
 }
 
 func price(usd float64, per string) string {
