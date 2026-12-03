@@ -340,29 +340,30 @@ func (r *Runner) launch(ctx context.Context, b *built, m *measured) (*active, er
 	if err := r.db.SaveJob(ctx, b.job); err != nil {
 		return nil, err
 	}
-	a, err := r.start(b.job, b.prep, b.cfg, m)
-	if err != nil {
-		return nil, err
-	}
-	r.hub.Publish(EvJobCreated, snapshot(a))
-	return a, nil
+	return r.start(b.job, b.prep, b.cfg, m, func(a *active) {
+		r.hub.Publish(EvJobCreated, snapshot(a))
+	})
 }
 
 // start makes a job active and runs it in the background. A core that is stopping
 // starts none.
-func (r *Runner) start(job *library.Job, prep *prepared, cfg *config.Loaded, m *measured) (*active, error) {
+// announce publishes what clients hear of the job before its run begins, so no update of the
+// run reaches them ahead of the job it belongs to.
+func (r *Runner) start(job *library.Job, prep *prepared, cfg *config.Loaded, m *measured, announce func(*active)) (*active, error) {
 	runCtx, cancel := context.WithCancelCause(context.Background())
 	id := ulid.Make().String()
 	a := &active{cancel: cancel, job: job, measured: m, avoid: failed{}, ran: map[string][]library.Output{}, run: id[len(id)-8:]}
 	a.set(prep)
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.closed {
+		r.mu.Unlock()
 		cancel(nil)
 		return nil, errClosing
 	}
 	r.active[job.ID] = a
 	r.runs.Add(1)
+	r.mu.Unlock()
+	announce(a)
 	go r.run(runCtx, a, prep, cfg)
 	return a, nil
 }
@@ -632,11 +633,12 @@ func (r *Runner) AnswerSheet(ctx context.Context, id string, ans SheetAnswer) (*
 	if err := r.db.SaveJob(ctx, job); err != nil {
 		return nil, err
 	}
-	a, err := r.start(job, prep, cfg, nil)
+	a, err := r.start(job, prep, cfg, nil, func(a *active) {
+		r.hub.Publish(EvJobUpdated, snapshot(a))
+	})
 	if err != nil {
 		return nil, err
 	}
-	r.hub.Publish(EvJobUpdated, snapshot(a))
 	return snapshot(a), nil
 }
 

@@ -178,16 +178,17 @@ func (r *Runner) Retry(ctx context.Context, id string) (*library.Job, error) {
 	if err := r.db.SaveJob(ctx, job); err != nil {
 		return nil, err
 	}
-	a, err := r.start(job, prep, cfg, nil)
-	if err != nil {
+	var snap *library.Job
+	if _, err := r.start(job, prep, cfg, nil, func(a *active) {
+		if err := r.db.RemoveJob(ctx, old.ID); err != nil {
+			r.log.Warn("removing a retried job", "job", old.ID, "err", err)
+		}
+		snap = snapshot(a)
+		r.hub.Publish(EvJobRemoved, map[string]string{"id": old.ID, "replaced_by": job.ID})
+		r.hub.Publish(EvJobCreated, snap)
+	}); err != nil {
 		return nil, err
 	}
-	if err := r.db.RemoveJob(ctx, old.ID); err != nil {
-		r.log.Warn("removing a retried job", "job", old.ID, "err", err)
-	}
-	snap := snapshot(a)
-	r.hub.Publish(EvJobRemoved, map[string]string{"id": old.ID, "replaced_by": job.ID})
-	r.hub.Publish(EvJobCreated, snap)
 	return snap, nil
 }
 
@@ -290,11 +291,10 @@ func (r *Runner) resume(ctx context.Context, id string) {
 		r.log.Error("saving job", "job", job.ID, "err", err)
 		return
 	}
-	a, err := r.start(job, prep, cfg, nil)
-	if err != nil {
-		return // the core is stopping again: the job stays queued
-	}
-	r.hub.Publish(EvJobUpdated, snapshot(a))
+	// An error means the core is stopping again: the job stays queued.
+	_, _ = r.start(job, prep, cfg, nil, func(a *active) {
+		r.hub.Publish(EvJobUpdated, snapshot(a))
+	})
 }
 
 // brief is an error in a line for people: the exception a Python traceback ends with, else
