@@ -1,6 +1,6 @@
 [project]
 name = "forja-triposg"
-version = "0.2.0"
+version = "0.3.0-rc.1"
 description = "Forja adapter for the triposg model family"
 license = "Apache-2.0"
 requires-python = ">=3.11"
