@@ -158,8 +158,21 @@ func TestFinishedJobsLeaveTheListOneByOneOrTogether(t *testing.T) {
 	if err := r.Remove(ctx, made.ID); err != nil {
 		t.Fatal(err)
 	}
-	if heard, removed := types(evs); len(heard) != 1 || heard[0] != EvJobRemoved || removed["id"] != made.ID {
-		t.Fatalf("events %v %v", heard, removed)
+	// The running job may still be telling of the stage it began: only what removing says counts.
+	var heard []string
+	var gone map[string]string
+	for len(evs) > 0 {
+		ev := <-evs
+		if j, ok := ev.Data.(*library.Job); ok && ev.Type == EvJobUpdated && j.ID == running.ID {
+			continue
+		}
+		heard = append(heard, ev.Type)
+		if m, ok := ev.Data.(map[string]string); ok && ev.Type == EvJobRemoved {
+			gone = m
+		}
+	}
+	if len(heard) != 1 || heard[0] != EvJobRemoved || gone["id"] != made.ID {
+		t.Fatalf("events %v %v", heard, gone)
 	}
 	// The asset it made is untouched and still finds its job.
 	if got, err := r.Job(ctx, made.ID); err != nil || !got.Hidden || len(got.Stages) == 0 {
