@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Choices, ErrorBlock, NumberInput, Pill, Row, Switch, TextInput } from '../components/Controls'
 import { ChevronIcon, OpenExternalIcon, WaitingIcon } from '../components/icons'
-import { ScreenHead, SectionHead } from '../components/ScreenHead'
+import { ScreenHead, SectionHead, SectionLinks } from '../components/ScreenHead'
 import { Providers } from '../components/Providers'
 import { api, fetchExportFormats, saveSettings, type Preset, type Settings as SettingsView } from '../lib/api'
 import { keys } from '../lib/events'
@@ -129,9 +129,18 @@ export function Settings() {
           Open config.toml
         </button>
       </ScreenHead>
+      <SectionLinks label="Settings sections" links={[
+        ['computer', 'This computer'],
+        ['gpu', 'GPU & engine'],
+        ['routing', 'Providers'],
+        ['sharing', 'Sharing'],
+        ['blender', 'Blender'],
+        ['defaults', 'Defaults'],
+        ['support', 'Files & support'],
+      ]} />
       {settings.error && <ErrorBlock>{(settings.error as Error).message}</ErrorBlock>}
 
-      <div className="section">
+      <div className="section" id="computer" tabIndex={-1}>
         <SectionHead>This computer</SectionHead>
         {info.isPending && <div className="skeleton" style={{ height: 62 }} />}
         {info.error && <ErrorBlock>{(info.error as Error).message}</ErrorBlock>}
@@ -172,7 +181,7 @@ export function Settings() {
         {!info.data?.system && info.data && <p className="muted small section-foot">The hardware shows here once the engine has run once.</p>}
       </div>
 
-      <div className="section">
+      <div className="section" id="gpu" tabIndex={-1}>
         <SectionHead>GPU and engine</SectionHead>
         <p className="section-note">Changing the first three restarts the engine, so loaded models load again on the next job.</p>
         <div className="settings group">
@@ -246,7 +255,7 @@ export function Settings() {
 
       <Providers settings={by} onSave={set} onApply={apply} />
 
-      <div className="section">
+      <div className="section" id="blender" tabIndex={-1}>
         <SectionHead>Blender</SectionHead>
         <div className="settings group">
           <Row
@@ -287,7 +296,7 @@ export function Settings() {
         {!blender && exportFormats.data?.blender_problem && <p className="muted small section-foot">{exportFormats.data.blender_problem}</p>}
       </div>
 
-      <div className="section">
+      <div className="section" id="defaults" tabIndex={-1}>
         <SectionHead>Defaults</SectionHead>
         <div className="settings group">
           <Row
@@ -348,7 +357,7 @@ export function Settings() {
         )}
       </div>
 
-      <div className="section">
+      <div className="section" id="support" tabIndex={-1}>
         <SectionHead>Files and support</SectionHead>
         <div className="row">
           <button className="btn" onClick={open(window.forja.openDataFolder)}>

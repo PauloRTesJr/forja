@@ -10,7 +10,7 @@
 .screen.queue .screen-head {
   align-items: flex-end;
 }
-.screen.queue .screen-title {
+.screen.queue .screen-heading {
   flex: 1 1 240px;
 }
 .screen.queue .section {
@@ -25,10 +25,14 @@
   /* Rows far from the screen cost no layout or paint; a long history stays light. The size
      held for them is a closed row's, so nothing moves when one comes into view. */
   content-visibility: auto;
-  contain-intrinsic-size: auto 68px;
+  contain-intrinsic-size: auto 76px;
 }
 /* The running row is always near the top, and taller: it is never skipped. */
+.job:hover { background: rgb(255 224 180 / 3%); }
+.job:has(.job-toggle[aria-expanded='true']) { background: var(--bg-deep); }
 .job[data-lead] {
+  background: linear-gradient(95deg, var(--accent-soft), transparent);
+  box-shadow: inset 3px 0 var(--accent);
   content-visibility: visible;
 }
 .job-row {
@@ -36,7 +40,7 @@
   grid-template-columns: 48px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--s-3);
-  min-height: 68px;
+  min-height: 76px;
   padding: 10px var(--s-3);
 }
 .job-text {
@@ -67,6 +71,7 @@
 }
 /* The thumbnail well: a little lighter than the window, hairline-edged, the image inset. */
 .job-thumb {
+  box-shadow: var(--inset);
   padding: 3px;
   border: 1px solid var(--border-soft);
   background: color-mix(in oklab, var(--bg) 50%, var(--surface));

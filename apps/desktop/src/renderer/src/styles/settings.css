@@ -155,7 +155,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: var(--s-3) var(--s-5);
-  padding: var(--s-3) var(--s-4);
+  padding: var(--s-4) var(--s-5);
 }
 .facts > * + * {
   border-top: 0;
@@ -170,12 +170,15 @@
   grid-column: span 2;
 }
 .facts dt {
-  color: var(--text-3);
-  font: var(--t-caption);
+  color: var(--gold);
+  font: var(--t-head);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
 }
 .facts dd {
   margin: 0;
-  font: var(--t-strong);
+  font: var(--t-title);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   user-select: text;

@@ -53,13 +53,10 @@ export function ImageTarget({
     <section className={`target brackets ${empty ? 'empty' : ''} ${blocked ? 'blocked' : ''}`} aria-label="Images to generate from" aria-busy={reading > 0}>
       {empty ? (
         <div className="target-empty">
-          <UploadIcon size={20} />
           <strong className="target-title">{blocked ? 'Install models to add images' : 'Drop images or a folder here'}</strong>
-          <span className="target-hint" id="target-hint">
-            PNG, JPEG or WebP; a folder adds the images in it. Paste with {PASTE_KEY}.
-          </span>
-          <button className="btn" onClick={onBrowse} disabled={blocked} aria-describedby="target-hint">
-            Browse…
+          <span className="target-hint" id="target-hint">PNG, JPEG or WebP <span aria-hidden>◆</span> Paste with <kbd>{PASTE_KEY}</kbd></span>
+          <button className="btn browse" onClick={onBrowse} disabled={blocked} aria-describedby="target-hint">
+            <FolderIcon size={20} /> Browse images
           </button>
         </div>
       ) : (

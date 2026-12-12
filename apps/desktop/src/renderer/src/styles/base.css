@@ -37,8 +37,8 @@ p {
 
 h1 {
   font: var(--t-screen);
-  font-weight: 400;
-  letter-spacing: 0.01em;
+  color: var(--text);
+  letter-spacing: 0.025em;
   overflow-wrap: anywhere;
 }
 h2,

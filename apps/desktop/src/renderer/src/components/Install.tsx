@@ -272,7 +272,7 @@ function CheckRow({ check, i }: { check: Check; i: number }) {
 /**
  * Installs one of this computer's models: what it takes and what the computer needs for it, its
  * license, then the install itself. Closing it never stops an install: the model's row and the
- * sidebar keep showing it.
+ * navigation bar keep showing it.
  */
 export function InstallDialog({ model: m, onClose }: { model: Model; onClose: () => void }) {
   const toast = useToast()

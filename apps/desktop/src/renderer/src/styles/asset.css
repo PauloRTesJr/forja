@@ -50,7 +50,7 @@
   margin-left: calc(-1 * var(--s-1));
   min-width: 0;
   max-width: 100%;
-  font: var(--t-screen);
+  font: 400 25px/32px var(--display);
   letter-spacing: 0.01em;
 }
 .asset-name {
@@ -139,7 +139,7 @@
 .viewer {
   display: flex;
   flex-direction: column;
-  height: max(440px, calc(100vh - 140px));
+  height: max(350px, calc(100vh - var(--bar) - 140px));
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: 0;
@@ -202,6 +202,8 @@
   filter: blur(8px);
 }
 .viewer-bar {
+  border-top: 1px solid var(--rim);
+  background: var(--panel);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -234,6 +236,10 @@
    the name, a tapered rule, the mesh in three columns, then label and value rows and the source
    image under more tapered rules, and a closing bar. */
 .inspector {
+  padding: var(--s-4);
+  border: 1px solid var(--rim);
+  background: var(--panel);
+  box-shadow: var(--edge);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -245,8 +251,8 @@
   border-bottom: 1px solid var(--brass);
 }
 .stat-taper {
-  height: 3px;
-  background: var(--brass);
+  height: 2px;
+  background: var(--bronze);
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 .stat-name {

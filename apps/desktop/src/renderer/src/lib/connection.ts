@@ -23,7 +23,7 @@ export function onConnected(seen: number | undefined, generation: number): 'all'
   return seen === generation ? 'none' : 'all'
 }
 
-/** The sidebar's line while there is no core to talk to; undefined when connected. */
+/** The navigation bar's line while there is no core to talk to; undefined when connected. */
 export function connectionLabel(state: CoreState): string | undefined {
   switch (state.phase) {
     case 'connected':

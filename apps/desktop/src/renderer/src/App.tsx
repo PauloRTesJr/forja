@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { BrandMark, ForgingIcon, GenerateIcon, LibraryIcon, ModelsIcon, QueueIcon, SettingsIcon } from './components/icons'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { BrandMark, ForgingIcon } from './components/icons'
 import { CoreDown } from './components/CoreDown'
 import { useInstalls } from './components/Install'
 import { ScreenBoundary } from './components/ScreenBoundary'
@@ -22,11 +22,11 @@ const Models = lazy(() => import('./screens/Models').then((m) => ({ default: m.M
 const Settings = lazy(() => import('./screens/Settings').then((m) => ({ default: m.Settings })))
 
 const tabs = [
-  { screen: 'generate', label: 'Generate', Icon: GenerateIcon },
-  { screen: 'queue', label: 'Queue', Icon: QueueIcon },
-  { screen: 'library', label: 'Library', Icon: LibraryIcon },
-  { screen: 'models', label: 'Models', Icon: ModelsIcon },
-  { screen: 'settings', label: 'Settings', Icon: SettingsIcon },
+  { screen: 'generate', label: 'Generate' },
+  { screen: 'queue', label: 'Queue' },
+  { screen: 'library', label: 'Library' },
+  { screen: 'models', label: 'Models' },
+  { screen: 'settings', label: 'Settings' },
 ] as const
 
 /** Says once, away from the screens that already ask (Generate, Queue), that a job found several views. */
@@ -88,7 +88,6 @@ export function App() {
   }, [available, applying, updateFailed, applyCatalog, toast])
 
   const activeTab = route.screen === 'asset' ? 'library' : route.screen
-  const tabIndex = tabs.findIndex((t) => t.screen === activeTab)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -107,20 +106,20 @@ export function App() {
     <CoreContext.Provider value={core}>
     <NavContext.Provider value={navigate}>
       <div className="app" data-platform={window.forja.platform}>
-        <nav className="sidebar" aria-label="Main" data-forging={forging ? '' : undefined}>
+        <nav className="forge-bar" aria-label="Main" data-forging={forging ? '' : undefined}>
           <div className="brand">
-            <BrandMark />
+            <BrandMark size={42} />
             <span className="brand-name">Forja</span>
           </div>
-          <div className="nav" style={{ '--n': tabIndex } as CSSProperties}>
-            <div className="nav-indicator" />
-            {tabs.map(({ screen, label, Icon }) => (
+          <div className="nav">
+            {tabs.map(({ screen, label }, index) => (
               <button
                 key={screen}
+                title={label + ' · ' + (window.forja.platform === 'darwin' ? '⌘' : 'Ctrl+') + (index + 1)}
                 aria-current={activeTab === screen ? 'page' : undefined}
                 onClick={() => transition(() => setRoute({ screen }))}
               >
-                <Icon size={18} />
+                <span className={`relic ${screen}`} aria-hidden />
                 <span>{label}</span>
                 {screen === 'models' && available && <span className="badge" aria-label="Catalog update available">1</span>}
                 {screen === 'queue' && badge.count > 0 && (
@@ -131,9 +130,9 @@ export function App() {
               </button>
             ))}
           </div>
-          <div className="sidebar-foot">
+          <div className="forge-status">
             <div className="conn" role="status" data-lit={forging ? '' : undefined}>
-              {away ? <span className={`dot ${core.phase === 'starting' ? 'live' : 'bad'}`} /> : <ForgingIcon size={16} className="flame" />}
+              {away ? <span className={`dot ${core.phase === 'starting' ? 'live' : 'bad'}`} /> : forging ? <ForgingIcon size={20} /> : <span className="dot ok" />}
               <span>
                 {away
                   ? away
@@ -141,7 +140,7 @@ export function App() {
                     ? 'Forging'
                     : install
                       ? `Installing ${installing}${installPct !== undefined ? ` · ${installPct}%` : ''}`
-                      : 'Ready'}
+                      : 'Forge ready'}
               </span>
             </div>
           </div>

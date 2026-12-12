@@ -2,10 +2,10 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useEffect, useEffectEvent, useRef, useState, type DragEvent } from 'react'
 import { Composer, EstimateNote, optionalOverrides } from '../components/Composer'
 import { ErrorBlock } from '../components/Controls'
-import { AlertIcon, GenerateIcon } from '../components/icons'
+import { AlertIcon, HammerIcon } from '../components/icons'
 import { ImageTarget } from '../components/ImageTarget'
 import { ActivityPanel } from '../components/Prepare'
-import { ScreenHead } from '../components/ScreenHead'
+import { SmithTips } from '../components/SmithTips'
 import { Setup } from '../components/Setup'
 import { queuedMessage, stillTracked } from '../lib/activity'
 import { api, fetchEstimate, fetchPresets, type Job, type Setup as SetupView } from '../lib/api'
@@ -261,7 +261,7 @@ export function Generate() {
       }}
       onDrop={onDrop}
     >
-      <ScreenHead title="Generate" sub="Turn reference images into game-ready 3D assets." />
+      <h1 className="sr-only">Generate 3D assets from reference images</h1>
 
       {blocked && current.error && (
         <ErrorBlock role="status">
@@ -311,6 +311,7 @@ export function Generate() {
             }}
             onSide={setSideView}
           />
+          {count === 0 && !reading && <SmithTips />}
           {notes.length > 0 && (
             <ul className="target-notes" role="status">
               {notes.map((n) => (
@@ -323,7 +324,7 @@ export function Generate() {
           )}
         </div>
 
-        <section className="workspace-settings" aria-label="Settings">
+        <section className="workspace-settings" aria-label="Forge settings">
           {presets.isPending && <div className="skeleton" style={{ height: 320 }} />}
           {presets.error && (
             <ErrorBlock>
@@ -339,8 +340,9 @@ export function Generate() {
               <div className="generate-row">
                 <EstimateNote estimate={blocked || estimate.isError ? null : estimate.data} />
                 <button className="btn primary" onClick={generate} disabled={!canGenerate || busy} aria-describedby={why ? 'generate-why' : undefined}>
-                  <GenerateIcon />
+                  <HammerIcon size={24} />
                   {busy ? 'Queuing…' : generateLabel(draft)}
+                  {canGenerate && !busy && <kbd>{window.forja.platform === 'darwin' ? '⌘' : 'Ctrl + '}Enter</kbd>}
                 </button>
               </div>
               {why && (

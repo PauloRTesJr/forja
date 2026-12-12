@@ -2,6 +2,10 @@
 
 /* The line that says every step is covered, with the test beside it. */
 .models-ready {
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-left: 2px solid var(--ok);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -66,6 +70,7 @@
   padding: 0 var(--s-4);
 }
 .model-cols {
+  background: rgb(0 0 0 / 24%);
   padding-top: var(--s-2);
   padding-bottom: var(--s-2);
   border-bottom: 1px solid var(--border-soft);
@@ -99,6 +104,11 @@
   transition: transform var(--dur-3) var(--ease-out);
   pointer-events: none;
 }
+.model-row:hover { background: rgb(255 230 196 / 3%); }
+.model-row.in-use {
+  background: linear-gradient(90deg, rgb(255 157 45 / 9%), transparent);
+}
+.model-row.in-use .model-toggle strong { color: var(--gold); }
 .model-row.in-use::before {
   transform: none;
 }

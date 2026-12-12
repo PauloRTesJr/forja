@@ -35,8 +35,8 @@ import { ensureThumbnail, subscribeThumbnailErrors, thumbnailError, thumbnailErr
 const LEAVE_MS = 200
 const SEARCH_MS = 200
 /** A card's name and caption, and the gap above them. */
-const CARD_BELOW = 44
-const MIN_CARD = 168
+const CARD_BELOW = 54
+const MIN_CARD = 208
 const SKELETONS = 12
 
 /** Where the grid starts, measured from the top of the scrolled content. */

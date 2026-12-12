@@ -1,38 +1,45 @@
-/* Design tokens. One dark theme, a working forge: warm soot and iron surfaces, one ember accent,
-   brass for ornament, steel for what has cooled. DESIGN.md says when to use each. */
+/* The mountain hall, burnished metal and firelight. */
 :root {
   color-scheme: dark;
 
   --font: 'Inter Variable', 'Inter', system-ui, 'Segoe UI', sans-serif;
-  --display: 'Marcellus', Georgia, serif; /* brand name, screen and dialog titles only */
+  --display: 'Marcellus', Georgia, serif;
+  --inscription: 'Cinzel Variable', var(--display);
   --mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', 'SF Mono', monospace;
 
   /* Surfaces, darkest to lightest. */
-  --bg: #131110; /* window; keep in step with backgroundColor in src/main/index.ts */
-  --bg-deep: #0d0c0b; /* sidebar, viewer, thumbnail wells, inputs */
-  --surface: #1a1816; /* cards, panels, rows */
-  --surface-2: #23201d; /* hover, selected, raised */
-  --surface-3: #2d2a26; /* pressed, active control */
+  --bg: #0e1116; /* window; keep in step with backgroundColor in src/main/index.ts */
+  --bg-deep: #0b0e12; /* viewer, thumbnail wells, inputs */
+  --surface: #191d23; /* cards, panels, rows */
+  --surface-2: #262b32; /* hover, selected, raised */
+  --surface-3: #353b43; /* pressed, active control */
 
-  --border-soft: #25221f; /* row rules, quiet dividers */
-  --border: #34302b; /* card and control borders */
-  --border-strong: #4b463f; /* hovered control, dashed drop targets */
+  --border-soft: #303339; /* row rules, quiet dividers */
+  --border: #494744; /* card and control borders */
+  --border-strong: #857155; /* hovered control, dashed drop targets */
 
-  --text: #ece7df;
-  --text-2: #b3ab9f;
-  --text-3: #8f877b; /* the dimmest text allowed: 4.5:1 on --bg */
+  --text: #fff2dc;
+  --text-2: #c4bfba;
+  --text-3: #a19e9a; /* the dimmest text allowed: 4.5:1 on --bg */
 
-  --accent: #f0934a; /* primary action, selection, focus, progress */
-  --accent-hi: #ffc27d;
+  --accent: #ffad50; /* primary action, selection, focus, progress */
+  --accent-hi: #ffda91;
   --accent-soft: color-mix(in oklab, var(--accent) 14%, transparent);
-  --accent-deep: #b8552a;
-  --accent-top: #f8a961; /* the primary button's gradient */
-  --accent-bottom: #e8823a;
+  --accent-deep: #c5591a;
+  --accent-top: #ffbf58; /* the primary button's gradient */
+  --accent-bottom: #ed771e;
   --on-accent: #1c0f05;
 
   /* Work in progress: a stage, a progress bar. */
   --heat: linear-gradient(90deg, var(--accent-deep), var(--accent) 55%, var(--accent-hi));
-  --brass: #b99a5e; /* ornament only: brackets, bullets, rules. Never text or a state. */
+  --brass: #cf9850;
+  --gold: #f5c979;
+  --bronze: #755332;
+  --rim: #594732;
+  --panel: linear-gradient(125deg, #24262b, #181b21 50%, #15181d);
+  --raised: linear-gradient(#30343a, #22252b);
+  --inset: inset 0 1px rgb(255 238 196 / 6%), inset 0 -2px rgb(0 0 0 / 24%);
+  --edge: 0 4px 14px rgb(0 0 0 / 26%), inset 0 1px rgb(255 220 162 / 9%);
   --steel: #9fb1ba; /* a finished, cooled stage */
 
   /* Work in progress shares the accent. */
@@ -41,7 +48,7 @@
   --live-soft: var(--accent-soft);
 
   /* Status only. */
-  --ok: #7dbb9c;
+  --ok: #86d8ad;
   --ok-soft: color-mix(in oklab, var(--ok) 12%, transparent);
   --warn: #e2b04a;
   --warn-soft: color-mix(in oklab, var(--warn) 12%, transparent);
@@ -64,8 +71,8 @@
   --s-6: 32px;
   --s-7: 48px;
 
-  --sidebar: 216px;
-  --column: 920px; /* widest a form or a list of rows gets */
+  --bar: 72px;
+  --column: 1100px; /* widest a form or a list of rows gets */
 
   /* Type scale, as `font` shorthands: weight size/line-height family. */
   --t-caption: 400 12px/16px var(--font);
@@ -73,13 +80,13 @@
   --t-strong: 500 13px/20px var(--font);
   --t-title: 600 14px/20px var(--font);
   --t-section: 600 11px/16px var(--font); /* uppercase, 0.08em */
-  --t-screen: 400 26px/32px var(--display);
-  --t-dialog: 400 18px/24px var(--display);
+  --t-screen: 700 30px/38px var(--inscription);
+  --t-dialog: 650 20px/26px var(--inscription);
   --t-mono: 400 12px/16px var(--mono);
   --t-head: 600 11px/16px var(--font); /* column headers: uppercase, 0.04em */
 
   /* Control heights. */
   --h-sm: 28px; /* dense rows, toolbars */
-  --h: 32px;
+  --h: 35px;
   --h-lg: 36px; /* a screen's one primary call to action */
 }

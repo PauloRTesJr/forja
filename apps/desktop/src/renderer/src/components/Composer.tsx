@@ -139,20 +139,34 @@ export function Composer({
   const isOptional = new Set(current.stages.filter((s) => s.optional).map((s) => s.id))
   // A skipped optional step just goes away with its switch; it has no model to stand in for.
   const rows = current.plan.filter((p) => p.model || p.missing || (p.skipped && !isOptional.has(p.stage)))
+  const allLocal = rows.every((row) => row.provider === 'local' && !row.missing && !row.problem && !row.skipped)
   const options = current.stages.filter((s) => s.optional && !byStage.get(s.id)?.skipped)
 
   return (
     <div className="composer">
       <div className="composer-block">
-        <SectionHead>Preset</SectionHead>
-        <select className="input preset-select" aria-label="Preset" aria-describedby="preset-note" value={preset} onChange={(e) => onPreset(e.target.value)}>
-          {presets.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-              {p.ready ? '' : ' · Needs setup'}
-            </option>
-          ))}
-        </select>
+        <SectionHead>Asset preset</SectionHead>
+        {presets.length <= 4 ? (
+          <div className="presets" role="radiogroup" aria-label="Preset" aria-describedby="preset-note">
+            {presets.map((p) => (
+              <label className="preset" key={p.id} title={p.description}>
+                <input type="radio" className="sr-only" name="preset" checked={preset === p.id} onChange={() => onPreset(p.id)} />
+                <span className="preset-art" data-preset={p.id} aria-hidden />
+                <span className="preset-name">{p.name}</span>
+                {!p.ready && <span className="preset-unready" aria-label="Needs setup">!</span>}
+              </label>
+            ))}
+          </div>
+        ) : (
+          <select className="input preset-select" aria-label="Preset" aria-describedby="preset-note" value={preset} onChange={(e) => onPreset(e.target.value)}>
+            {presets.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+                {p.ready ? '' : ' · Needs setup'}
+              </option>
+            ))}
+          </select>
+        )}
         <p className="composer-note" id="preset-note">
           {!current.ready && <Pill tone="warn">Needs setup</Pill>} {current.description}
         </p>
@@ -160,8 +174,11 @@ export function Composer({
 
       {rows.length > 0 && (
         <div className="composer-block">
-          <SectionHead>Models</SectionHead>
-          <div className="opt-list stages">
+          <div className="model-heading">
+            <SectionHead>{allLocal ? 'Local models' : 'Models'}</SectionHead>
+            <button className="text-btn" onClick={() => transition(() => navigate({ screen: 'models' }))}>Manage models</button>
+          </div>
+          <div className="opt-list stages" data-local={allLocal || undefined}>
             {rows.map((row) => {
               const by = row.by ? byStage.get(row.by) : undefined
               const pinned = pins[row.use]
@@ -196,6 +213,7 @@ export function Composer({
                       <select
                         id={`model-${row.stage}`}
                         className="model-pick"
+                        title={chosen ? optionLabel(chosen) : auto}
                         value={chosen ? `${chosen.provider}|${chosen.id}` : ''}
                         // Until the list is here there is nothing to choose from.
                         disabled={pin.isPending || !models.data || !config.data || none}
@@ -204,7 +222,7 @@ export function Composer({
                           pin.mutate({ use: row.use, model: model.join('|'), provider: provider || undefined })
                         }}
                       >
-                        <option value="">{none ? 'Not installed' : auto ? `Automatic (${auto})` : 'Automatic'}</option>
+                        <option value="">{models.isPending ? 'Loading models…' : models.isError && !models.data ? 'Models unavailable' : none ? 'Not installed' : auto ? `Automatic (${auto})` : 'Automatic'}</option>
                         {groups.map(([label, group]) => (
                           <optgroup key={label} label={label}>
                             {group.map((m) => (
@@ -225,24 +243,19 @@ export function Composer({
                       </span>
                     )}
                   </div>
-                  {where && <span className="opt-where">{where}</span>}
+                  {!allLocal && where && <span className="opt-where">{where}</span>}
                 </div>
               )
             })}
           </div>
           <ViewsNotice plan={current.plan} onOpenModels={() => transition(() => navigate({ screen: 'models' }))} />
-          <p className="composer-note">
-            A model chosen here is used for every job.{' '}
-            <button className="text-btn" onClick={() => transition(() => navigate({ screen: 'models' }))}>
-              Models
-            </button>
-          </p>
+          <p className="composer-note">Model choices apply to all future jobs.</p>
         </div>
       )}
 
       {options.length > 0 && (
         <div className="composer-block">
-          <SectionHead>Options</SectionHead>
+          <SectionHead>Finishing options</SectionHead>
           <div className="opt-list">
             {options.map((s) => {
               const optional = s.optional!

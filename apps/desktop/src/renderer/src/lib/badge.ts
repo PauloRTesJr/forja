@@ -1,4 +1,4 @@
-// What the sidebar's queue badge counts and how it says it, in the Queue's own words.
+// What the navigation bar's queue badge counts and how it says it, in the Queue's own words.
 import type { Job } from './api'
 import { isActive, queueSummary, sections } from './jobs'
 

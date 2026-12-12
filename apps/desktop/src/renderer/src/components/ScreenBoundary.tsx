@@ -3,7 +3,7 @@ import { ErrorBlock } from './Controls'
 
 /**
  * Keeps a screen's render error inside that screen: without it React unmounts the whole app
- * and leaves an empty window. The sidebar stays, and moving to another screen starts over.
+ * and leaves an empty window. The navigation bar stays, and moving to another screen starts over.
  */
 export class ScreenBoundary extends Component<{ children: ReactNode }, { error?: Error }> {
   override state: { error?: Error } = {}
@@ -20,7 +20,7 @@ export class ScreenBoundary extends Component<{ children: ReactNode }, { error?:
         <div className="screen-head">
           <div className="screen-title">
             <h1>This screen stopped working</h1>
-            <p className="sub">The rest of the app is fine. Try again, or open another screen from the sidebar.</p>
+            <p className="sub">The rest of the app is fine. Try again, or open another screen from the navigation bar.</p>
           </div>
         </div>
         <ErrorBlock role="alert">{error.message}</ErrorBlock>

@@ -46,7 +46,7 @@ export function Benchmark() {
   const [open, setOpen] = useState<string>()
   const results = list.data?.results ?? []
   return (
-    <div className="section bench">
+    <div className="section bench" id="benchmark" tabIndex={-1}>
       <SectionHead>Benchmark</SectionHead>
       <p className="section-note">Measures every stage of a suite of reference images on this computer: time, model load, memory, GPU use and the mesh.</p>
       {list.isPending && <div className="skeleton" style={{ height: 132 }} />}

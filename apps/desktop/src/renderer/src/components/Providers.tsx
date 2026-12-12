@@ -47,7 +47,7 @@ export function Providers({ settings, onSave, onApply }: { settings: Map<string,
   const hub = providers.data?.some((p) => p.kind === 'api') ?? false
   return (
     <>
-      <div className="section">
+      <div className="section" id="routing" tabIndex={-1}>
         <SectionHead>Where models run</SectionHead>
         <p className="section-note">
           In order of preference. Other computers and services run the models this computer cannot, or the ones you pick them for.
@@ -83,7 +83,7 @@ export function Providers({ settings, onSave, onApply }: { settings: Map<string,
         </div>
       </div>
 
-      <div className="section">
+      <div className="section" id="sharing" tabIndex={-1}>
         <SectionHead>Sharing</SectionHead>
         <div className="settings group">
           <ShareCard />

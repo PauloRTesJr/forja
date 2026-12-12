@@ -29,8 +29,8 @@ function icon(body: ReactNode): IconType {
   }
 }
 
-// The one filled detail of an icon. It is cold until an ancestor sets `--icon-hot`: the current
-// nav row and the status line while the forge works do (styles/shell.css).
+// The one filled detail of an icon. It is cold until an ancestor sets `--icon-hot`: the primary
+// button and the status line while the forge works do.
 const hot: CSSProperties = { fill: 'var(--icon-hot, var(--text-3))', stroke: 'none' }
 const Hot = ({ d }: { d: string }): React.JSX.Element => <path d={d} style={hot} />
 const Solid = ({ d }: { d: string }): React.JSX.Element => <path d={d} fill="currentColor" stroke="none" />
@@ -48,6 +48,12 @@ const OCTAGON = 'M8.5 3h7L21 8.5v7L15.5 21h-7L3 15.5v-7z'
 const LOOP = 'M18.5 9L16 5H8L4.5 9v6L8 19h8l3.5-4M19 4.5V9h-4.5'
 
 // Navigation
+export const HammerIcon = icon(
+  <>
+    <Solid d="M3 7l4-4 2 2-4 4zm3 3 4-4 8 8-4 4zm9 9 4-4 2 2-4 4zM2 19l6.5-6.5 3 3L5 22z" />
+    <Hot d="M18 1l1.2 3.5L23 6l-3.8 1.4L18 11l-1.3-3.6L13 6l3.7-1.5z" />
+  </>,
+)
 /** An anvil and its spark. */
 export const GenerateIcon = icon(
   <>
@@ -184,7 +190,7 @@ const EMBLEM = {
 export function BrandMark({ size = 24 }: { size?: number }) {
   return (
     <svg aria-hidden width={size} height={size} viewBox="197 125 860 860" fill="var(--accent)">
-      {/* Heavier than in the artwork, so the ring still reads at sidebar size. */}
+      {/* Heavier than in the artwork, so the ring still reads at navigation bar size. */}
       <path d={EMBLEM.ring} fill="none" stroke="var(--accent)" strokeWidth="40" />
       <path d={EMBLEM.anvil} />
       <path d={EMBLEM.spark} fill="var(--accent-hi)" />

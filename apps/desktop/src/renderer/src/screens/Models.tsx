@@ -7,7 +7,7 @@ import { Empty } from '../components/Empty'
 import { InstallDialog, TaskProgress, taskFor, useChecks, useInstalls } from '../components/Install'
 import { AlertIcon, ChevronIcon, ModelsIcon } from '../components/icons'
 import { MenuItem, MoreMenu } from '../components/Menu'
-import { ScreenHead } from '../components/ScreenHead'
+import { ScreenHead, SectionLinks } from '../components/ScreenHead'
 import { Setup } from '../components/Setup'
 import { Catalog, ConnectHub } from '../components/Hub'
 import {
@@ -74,6 +74,7 @@ export function Models({ available, updating, onUpdate }: { available: boolean; 
   const stubs = config.data?.models?.stubs ?? false
   // Until the settings say whether stand-ins count, none are listed: they would pop in or out.
   const visible = config.data ? (models.data?.filter((m) => stubs || !m.stub) ?? []) : []
+  const groups = groupsOf(visible)
   const loading = models.isPending || config.isPending
 
   // The list of every provider leaves out one that cannot answer, so an engine that will not
@@ -200,7 +201,16 @@ export function Models({ available, updating, onUpdate }: { available: boolean; 
         </Empty>
       )}
 
-      {groupsOf(visible).map(([use, list]) => (
+      {groups.length > 0 && (
+        <SectionLinks
+          label="Model sections"
+          links={[
+            ...groups.map(([use]): [string, string] => [`stage-${use}`, use === UNUSABLE ? 'Unavailable' : stageLabel(use)]),
+            ['benchmark', 'Benchmark'],
+          ]}
+        />
+      )}
+      {groups.map(([use, list]) => (
         <StageSection
           key={use}
           use={use}
@@ -270,7 +280,7 @@ function StageSection({
 }) {
   const usable = use !== UNUSABLE
   return (
-    <section className="section" aria-label={usable ? stageLabel(use) : 'Cannot be used'}>
+    <section className="section" tabIndex={-1} id={`stage-${use}`} aria-label={usable ? stageLabel(use) : 'Cannot be used'}>
       <div className="section-head stage-head">
         <h2>{usable ? stageLabel(use) : 'Cannot be used'}</h2>
         {usable && <Rule use={use} rule={stageRule(all, use)} />}
