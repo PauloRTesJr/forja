@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import ipaddress
+import json
 import logging
 import os
 import sys
@@ -46,8 +47,19 @@ def main(argv: list[str] | None = None) -> None:
     inst.add_argument("--lane", choices=["cuda", "rocm", "mps", "cpu"], help="default: detected")
     inst.add_argument("--no-weights", action="store_true", help="build the environment only")
 
+    check = sub.add_parser("check-catalog", help="validate local recommendations from stdin")
+    check.add_argument("--manifests", type=Path, action="append", default=[])
     sub.add_parser("lane", help="print the torch lane detected on this machine")
     args = parser.parse_args(argv)
+    if args.cmd == "check-catalog":
+        from forja_engine.model_updates import apply_catalog
+        from forja_engine.registry import Registry
+
+        try:
+            apply_catalog(Registry.load(args.manifests), json.load(sys.stdin.buffer))
+        except ValueError as exc:
+            sys.exit(str(exc))
+        return
     if args.cmd == "lane":
         from forja_engine.families import detect_lane
 
@@ -115,11 +127,11 @@ async def _serve_shared(local: uvicorn.Server, lan: uvicorn.Server, where: str) 
 
 def install(args: argparse.Namespace) -> None:
     from forja_engine.install import Installer, InstallError
-    from forja_engine.registry import Registry
+    from forja_engine.model_updates import load_registry
 
     data = args.store.parent
     installer = Installer(
-        Registry.load(args.manifests),
+        load_registry(args.manifests),
         envs_dir=args.envs or data / "envs",
         models_dir=args.models or data / "models",
         log=lambda line: print(line, flush=True),

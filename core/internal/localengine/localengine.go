@@ -6,6 +6,7 @@ package localengine
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -199,11 +200,39 @@ func Command(cfg *config.Loaded) ([]string, error) {
 	return nil, errors.New("cannot find forja-engine: install it, or set [engine] command in config.toml")
 }
 
-// Env is what the engine reads from its environment besides its token: the Blender the user set
-// (blender.path) for the stages Blender does. Without it the engine looks where the core would.
+// Env is shared by the supervised engine and the CLI's direct engine commands.
 func Env(cfg *config.Loaded) []string {
+	var env []string
 	if cfg.Blender.Path != "" {
-		return []string{"FORJA_BLENDER=" + cfg.Blender.Path}
+		env = append(env, "FORJA_BLENDER="+cfg.Blender.Path)
+	}
+	if path, err := config.EngineCatalog(); err == nil {
+		env = append(env, "FORJA_MODEL_CATALOG="+path)
+	}
+	return env
+}
+
+// CheckCatalog validates changes against the installed adapters before replacing a working catalog.
+func CheckCatalog(ctx context.Context, cfg *config.Loaded, local []byte) error {
+	base, err := Command(cfg)
+	if err != nil {
+		return err
+	}
+	args := append([]string{}, base[1:]...)
+	args = append(args, "check-catalog")
+	for _, d := range cfg.Engine.ManifestDirs {
+		path, err := filepath.Abs(d)
+		if err != nil {
+			return err
+		}
+		args = append(args, "--manifests", path)
+	}
+	cmd := exec.CommandContext(ctx, base[0], args...)
+	cmd.Dir = cfg.DataDir()
+	cmd.Env = append(os.Environ(), "NoDefaultCurrentDirectoryInExePath=1")
+	cmd.Stdin = bytes.NewReader(local)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("checking local models: %w %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }

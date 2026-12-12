@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"forja/internal/api"
+	"forja/internal/config"
 	"forja/internal/engineapi"
 	"forja/internal/installs"
 )
@@ -46,6 +47,47 @@ func (a *app) modelsCmd() *cobra.Command {
 	install.Flags().StringVar(&lane, "lane", "", "torch lane: cuda, rocm, mps or cpu (default: detected)")
 	install.Flags().StringVar(&prov, "provider", "", "provider to install on (default: this computer)")
 	cmd.AddCommand(install)
+	cmd.AddCommand(calls(&cobra.Command{
+		Use: "check-catalog", Short: "Check for a catalog update without applying it", Args: cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			var result config.CatalogCheck
+			if err := a.get("/v1/models/catalog-update", &result); err != nil {
+				return err
+			}
+			a.print(result, func() {
+				if result.Available {
+					a.printf("Catalog update available from %s. Run forja models update-catalog to apply it.\n", result.Source)
+					return
+				}
+				a.printf("Catalog already up to date (%s).\n", result.Source)
+			})
+			return nil
+		},
+	}, "GET /v1/models/catalog-update"))
+	cmd.AddCommand(calls(&cobra.Command{
+		Use: "update-catalog", Short: "Refresh local models, hub recommendations and default prices", Args: cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			c, err := a.client()
+			if err != nil {
+				return err
+			}
+			var result api.CatalogUpdate
+			if err := c.Do(context.Background(), "POST", "/v1/models/update-catalog", nil, &result); err != nil {
+				return err
+			}
+			a.print(result, func() {
+				if !result.Changed {
+					a.printf("Catalog already up to date (%s).\n", result.Source)
+					return
+				}
+				a.printf("Catalog updated from %s.\n", result.Source)
+				if result.Pending {
+					a.printf("Local models will refresh when the engine is idle.\n")
+				}
+			})
+			return nil
+		},
+	}, "POST /v1/models/update-catalog"))
 
 	var rmProvider string
 	rm := calls(&cobra.Command{

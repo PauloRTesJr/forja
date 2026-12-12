@@ -165,10 +165,14 @@ func FindProject(dir string) string {
 
 // Load merges every layer. projectRoot may be "" (no project); overrides is the top layer.
 func Load(projectRoot string, overrides map[string]any) (*Loaded, error) {
+	return load(projectRoot, overrides, Catalog())
+}
+
+func load(projectRoot string, overrides map[string]any, catalog *ModelCatalog) (*Loaded, error) {
 	merged := map[string]any{}
 	sources := map[string]string{}
 	var files []string
-	merge(merged, Defaults(), "default", "", sources)
+	merge(merged, defaults(catalog), "default", "", sources)
 
 	layers := []struct{ name, path string }{
 		{"system", paths.SystemConfigFile()},

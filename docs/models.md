@@ -2,6 +2,14 @@
 
 Forja ships no model weights. Each model is described by a manifest (where its weights live, what it needs, what its license allows), and installing one downloads it from its publisher.
 
+## Refresh the model catalog
+
+When the desktop opens, it checks the [Forja catalog](../core/internal/config/catalog.json) on GitHub in the background. If it has changed, choose **Update** in the notice or **Models → Apply catalog update**. The badge stays on Models until the update is applied. The check skips GitHub under `offline-only` and stays quiet if the network is down.
+
+Choose **Models → Update catalog** to refresh manually. In the CLI, `forja models check-catalog` only checks for changes and `forja models update-catalog` applies the latest local model options, fal.ai recommendations and default prices. Your pins, selected hub models, custom prices and installed weights stay in place. To use a newly recommended fal.ai model on an existing connection, add it from the hub catalog.
+
+For local updates, install an engine with `forja-engine check-catalog` support once. The [desktop installer](install.md) ships the app and core separately from the engine. Local changes take effect when the engine is idle. Install a new variant like any other model. If the download or validation fails, Forja keeps the last good copy and works offline. To test a change offline, put a complete `catalog.json` next to `config.toml` and use the same button. Remove that file to resume updates from GitHub.
+
 ## The models
 
 | Model | id | Stage | License | VRAM | Disk | Runs on |

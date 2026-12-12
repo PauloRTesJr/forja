@@ -623,6 +623,23 @@ export const fetchModels = (): Promise<Model[]> =>
   // The engine's first start can take minutes (it builds its environment).
   api('GET', '/v1/models?all=1&fresh=1', undefined, { timeoutMs: 10 * 60_000 })
 
+export interface CatalogCheck {
+  source: string
+  available: boolean
+}
+
+export const checkCatalog = (): Promise<CatalogCheck> => api('GET', '/v1/models/catalog-update', undefined, { timeoutMs: 15_000 })
+
+export interface CatalogUpdate {
+  source: string
+  changed: boolean
+  local_changed: boolean
+  pending: boolean
+}
+
+export const updateCatalog = (): Promise<CatalogUpdate> =>
+  api('POST', '/v1/models/update-catalog', undefined, { timeoutMs: 75_000 })
+
 export interface Setting {
   key: string
   value: unknown

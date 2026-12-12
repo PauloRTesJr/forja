@@ -21,7 +21,7 @@ forja daemon stop     # stop it and its engine
 | `forja jobs ls / show / watch / cancel / sheet` | Jobs: list, inspect, follow, cancel, answer a turnaround sheet |
 | `forja assets ls / show / get / export / formats / blender / materials / rm` | The library ([library](library.md)); `ls` and `show` say how an asset is rigged ([rigging](rigging.md#see-the-rig)); `materials` sets how rough and how metallic each material is ([library](library.md#materials)) |
 | `forja presets ls / show` | Presets and the plan each would run now, and which optional stages cannot be turned on now and why ([presets](presets.md)) |
-| `forja models ls / install / rm / checks / fix / pin / unpin` | Models ([models](models.md)) |
+| `forja models ls / check-catalog / update-catalog / install / rm / checks / fix / pin / unpin` | Models ([models](models.md)) |
 | `forja installs ls / watch / cancel` | Installs, removals and fixes in progress |
 | `forja share`, `share on / off / code` | Share this computer's GPU ([sharing](sharing.md)) |
 | `forja providers ls / kinds / test / add / rm / token` | Other computers that run models for this one ([sharing](sharing.md)); `add runpod`, `runpod-pod`, `modal` and `comfyui` add a rented GPU or a ComfyUI ([cloud](cloud.md)) |

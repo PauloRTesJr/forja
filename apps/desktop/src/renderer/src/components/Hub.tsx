@@ -28,7 +28,7 @@ export function ConnectHub({ onClose }: { onClose: () => void }) {
     <Dialog title="Connect fal.ai" keepOpen={key !== ''} onClose={onClose}>
       <form onSubmit={submit} className="dialog-form">
         <p className="muted">
-          One key reaches hosted 3D models such as Hunyuan3D 3.1 Pro, TRELLIS 2, Tripo, Meshy and Rodin. They are paid per image, run only when you
+          One key connects the recommended hosted 3D models. They are paid per image, run only when you
           choose one for a step, and receive your reference image.
         </p>
         <label className="field">

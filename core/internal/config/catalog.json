@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "local": [
+    { "id": "birefnet", "rank": 10 },
+    { "id": "birefnet-lite", "rank": 5 },
+    { "id": "pixal3d", "rank": 20 },
+    { "id": "trellis2", "rank": 15 },
+    { "id": "pixal3d-mv", "rank": 12 },
+    { "id": "triposg", "rank": 10 },
+    { "id": "hunyuan3d2-mv", "rank": 5 },
+    { "id": "trellis2-texture", "rank": 20 },
+    { "id": "hunyuan3d2-paint", "rank": 10 },
+    { "id": "skintokens", "rank": 10 },
+    { "id": "unirig", "rank": 5 }
+  ],
+  "fal": [
+    { "id": "hunyuan-3d/v3.6/image-to-3d", "rank": 32 },
+    { "id": "fal-ai/hunyuan-3d/v3.1/pro/image-to-3d", "rank": 30 },
+    { "id": "fal-ai/trellis-2", "rank": 28 },
+    { "id": "tripo3d/p2/image-to-3d", "rank": 27 },
+    { "id": "tripo3d/h3.1/image-to-3d", "rank": 26 },
+    { "id": "meshy/v7.1/image-to-3d", "rank": 24 },
+    { "id": "fal-ai/hyper3d/rodin/v2.5", "rank": 22 },
+    { "id": "fal-ai/trellis-2/retexture", "rank": 20 }
+  ],
+  "prices": {
+    "runpod-serverless-4090": { "label": "RunPod serverless, RTX 4090 24 GB (flex worker)", "usd": 0.00031, "per": "second" },
+    "runpod-pod-4090": { "label": "RunPod pod, RTX 4090 on demand", "usd": 0.34, "per": "hour" },
+    "hunyuan-3d/v3.6/image-to-3d": { "label": "Hunyuan 3D v3.6 on fal.ai, textured", "usd": 1.40, "views_usd": 2.00, "per": "generation" },
+    "fal-ai/hunyuan-3d/v3.1/pro/image-to-3d": { "label": "Hunyuan 3D v3.1 Pro on fal.ai, textured with PBR", "usd": 0.525, "views_usd": 0.675, "per": "generation" }
+  }
+}

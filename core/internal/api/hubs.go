@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"forja/internal/config"
+	"forja/internal/engineapi"
 	"forja/internal/plain"
 	"forja/internal/provider"
 	"forja/internal/provider/fal"
@@ -30,12 +31,13 @@ func (s *Server) hubAdd(w http.ResponseWriter, r *http.Request, vendor, key stri
 	id := s.newProviderID("fal")
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	if err := fal.New(id, key, fal.RecommendedIDs(), s.Store).Health(ctx); err != nil {
+	recommended := fal.RecommendedIDs()
+	if err := fal.New(id, key, recommended, s.Store).Health(ctx); err != nil {
 		problem(w, 422, plain.Err(err))
 		return
 	}
 	pc := config.Provider{ID: id, Label: "fal.ai", Kind: string(provider.KindAPI), Vendor: fal.Vendor,
-		Secret: providers.SecretName(id), Paid: true, Models: fal.RecommendedIDs()}
+		Secret: providers.SecretName(id), Paid: true, Models: recommended}
 	if err := secrets.Set(pc.Secret, key); err != nil {
 		problem(w, 500, "could not store the key in "+secrets.Store()+": "+err.Error())
 		return
@@ -98,6 +100,16 @@ func (s *Server) hubCatalog(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		problem(w, 502, plain.Err(err))
 		return
+	}
+	cfg, err := s.Config("")
+	if err != nil {
+		problem(w, 422, plain.Err(err))
+		return
+	}
+	for i, m := range page.Models {
+		if entry, ok := cfg.Prices[m.ID]; ok {
+			page.Models[i].Price = &engineapi.Price{Amount: entry.USD, Unit: entry.Per, Currency: "USD"}
+		}
 	}
 	writeJSON(w, 200, page)
 }

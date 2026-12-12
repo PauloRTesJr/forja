@@ -17,6 +17,7 @@ export const keys = {
   // Under presets, so whatever refreshes the presets refreshes this too.
   presetsWithViews: ['presets', 'views'] as const,
   models: ['models'] as const,
+  catalogUpdate: ['catalog-update'] as const,
   providers: ['providers'] as const,
   info: ['info'] as const,
   config: ['config'] as const,
@@ -131,6 +132,11 @@ export function useCoreEvents(qc: QueryClient): CoreState {
           break
         }
         case 'models.changed':
+          if ((ev.data as { catalog?: string } | null)?.catalog === 'updated') {
+            void qc.cancelQueries({ queryKey: keys.catalogUpdate })
+            qc.setQueryData(keys.catalogUpdate, { available: false, source: '' })
+          }
+          void qc.invalidateQueries({ queryKey: ['catalog'] })
           void qc.invalidateQueries({ queryKey: keys.models })
           void qc.invalidateQueries({ queryKey: keys.presets })
           void qc.invalidateQueries({ queryKey: keys.setup })

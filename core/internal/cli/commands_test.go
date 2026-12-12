@@ -23,6 +23,33 @@ import (
 	"forja/internal/secrets"
 )
 
+func TestUpdateCatalog(t *testing.T) {
+	h := newHarness(t)
+	next := *config.Catalog()
+	next.Fal = []config.Recommendation{{ID: "example/model", Rank: 1}}
+	raw, _ := json.Marshal(next)
+	if err := os.WriteFile(config.CatalogFile(), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	var check config.CatalogCheck
+	h.okJSON(&check, "models", "check-catalog")
+	if !check.Available || check.Source != "local file" || config.Catalog().Fal[0].ID == "example/model" {
+		t.Fatal(check)
+	}
+	var result api.CatalogUpdate
+	h.okJSON(&result, "models", "update-catalog")
+	if !result.Changed || result.Source != "local file" {
+		t.Fatal(result)
+	}
+	h.okJSON(&check, "models", "check-catalog")
+	if check.Available {
+		t.Fatal("still offered after apply")
+	}
+	if out := h.ok("models", "update-catalog"); !strings.Contains(out, "already up to date") {
+		t.Fatal(out)
+	}
+}
+
 // A stage that made a stand-in for what it was asked says so while the job is followed, and in jobs show.
 func TestAStagesNoteOnItsOutputIsPrinted(t *testing.T) {
 	h := newHarness(t)

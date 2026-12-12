@@ -1,10 +1,10 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { BrandMark, ForgingIcon, GenerateIcon, LibraryIcon, ModelsIcon, QueueIcon, SettingsIcon } from './components/icons'
 import { CoreDown } from './components/CoreDown'
 import { useInstalls } from './components/Install'
 import { ScreenBoundary } from './components/ScreenBoundary'
-import { api, taskDone, type Job, type Model } from './lib/api'
+import { api, checkCatalog, taskDone, updateCatalog, type Job, type Model } from './lib/api'
 import { queueBadge } from './lib/badge'
 import { connectionLabel } from './lib/connection'
 import { CoreContext } from './lib/core'
@@ -62,6 +62,31 @@ export function App() {
   const navigate = useCallback((r: Route) => setRoute(r), [])
   useAnswerNotices(jobs.data, route.screen, navigate)
 
+  const toast = useToast()
+  const catalog = useQuery({
+    queryKey: keys.catalogUpdate,
+    queryFn: checkCatalog,
+    enabled: core.phase === 'connected',
+    staleTime: 'static',
+    retry: false,
+  })
+  const available = catalog.data?.available === true
+  const { mutate: applyCatalog, isPending: applying, isError: updateFailed } = useMutation({
+    mutationFn: updateCatalog,
+    onSuccess: (result) => {
+      qc.setQueryData(keys.catalogUpdate, { source: result.source, available: false })
+      if (!result.changed) toast('Catalog already up to date.')
+      else if (result.pending) toast('Catalog updated. Local models will refresh when the engine is idle.')
+      else toast('Catalog updated from ' + result.source + '.')
+    },
+    onError: (e: Error) => toast(e.message, true),
+  })
+  useEffect(() => {
+    if (available && !applying && !updateFailed) {
+      return toast('A model catalog update is available.', false, { label: 'Update', run: () => applyCatalog() })
+    }
+  }, [available, applying, updateFailed, applyCatalog, toast])
+
   const activeTab = route.screen === 'asset' ? 'library' : route.screen
   const tabIndex = tabs.findIndex((t) => t.screen === activeTab)
 
@@ -97,6 +122,7 @@ export function App() {
               >
                 <Icon size={18} />
                 <span>{label}</span>
+                {screen === 'models' && available && <span className="badge" aria-label="Catalog update available">1</span>}
                 {screen === 'queue' && badge.count > 0 && (
                   <span className={`badge ${generating ? 'live' : ''}`} aria-label={badge.label}>
                     {badge.count}
@@ -130,7 +156,7 @@ export function App() {
                   {route.screen === 'queue' && <Queue />}
                   {route.screen === 'library' && <Library />}
                   {route.screen === 'asset' && <AssetDetail id={route.id} />}
-                  {route.screen === 'models' && <Models />}
+                  {route.screen === 'models' && <Models available={available} updating={applying || catalog.isFetching} onUpdate={() => applyCatalog()} />}
                   {route.screen === 'settings' && <Settings />}
                 </>
               )}

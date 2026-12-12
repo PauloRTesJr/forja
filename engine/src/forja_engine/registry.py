@@ -235,6 +235,7 @@ def _views(raw: list[str]) -> tuple[str, ...]:
 class Registry:
     def __init__(self, manifests: list[Manifest]) -> None:
         self.models = {m.id: m for m in manifests}
+        self.bundled_ids: set[str] = set()
 
     def bind(self, envs_dir: Path, models_dir: Path) -> Registry:
         """Attach each model to its family environment and weights folder on this machine."""
@@ -254,6 +255,7 @@ class Registry:
         for entry in sorted(builtin_dir.iterdir(), key=lambda e: e.name):
             if entry.name.endswith((".yaml", ".yml")):
                 found.append(parse(yaml.safe_load(entry.read_text()), entry.name))
+        bundled_ids = {m.id for m in found if not m.in_engine_env}
         # A manifest from outside the engine never replaces one, bundled or from another folder:
         # it would run its own code, under a name the user trusts, on install and remove.
         sources = {m.id: "the engine" for m in found}
@@ -269,7 +271,9 @@ class Registry:
                     )
                 sources[m.id] = str(d)
             found += extra
-        return cls(found)
+        registry = cls(found)
+        registry.bundled_ids = bundled_ids
+        return registry
 
     def resolve(self, task: StageType, model: str | None) -> Manifest | None:
         """The manifest for a model stage, or None for a built-in CPU stage."""

@@ -54,7 +54,8 @@ type Server struct {
 	Shutdown  func()
 	Log       *slog.Logger
 
-	reach healthBook
+	reach     healthBook
+	catalogMu sync.Mutex
 
 	// materialsMu serializes edits of an asset's materials.
 	materialsMu sync.Mutex
@@ -93,6 +94,8 @@ func (s *Server) routes() []route {
 		{"PUT /v1/share", s.sharePut},
 		{"POST /v1/share/code", s.shareCode},
 		{"GET /v1/models", s.models},
+		{"GET /v1/models/catalog-update", s.checkCatalog},
+		{"POST /v1/models/update-catalog", s.updateCatalog},
 		{"POST /v1/models/{id}/install", s.modelInstall},
 		{"DELETE /v1/models/{id}", s.modelRemove},
 		{"PUT /v1/models/stages/{use}", s.modelStage},

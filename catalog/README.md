@@ -32,7 +32,26 @@ uv run python -m forja_engine.catalog --check  # exit 1 when it is stale
 
 `make check` fails while the index is stale.
 
-Signing the index (minisign) and fetching it once a day are not built yet.
+## Updating recommendations without a release
+
+Edit [catalog.json](../core/internal/config/catalog.json) on `main`. The desktop compares this file to the active catalog at startup. It offers **Update** when they differ. The CLI can check without applying changes with `forja models check-catalog`. The generated index above describes the bundled adapters and stays separate.
+
+1. For a preview, put a copy of the file next to your user `config.toml`. Run `forja models update-catalog` or choose **Models → Update catalog**. Check `forja models ls` and `forja prices ls`. Remove the preview file when done.
+2. Publish the validated JSON on `main`. Users can now refresh it. To roll back, restore the previous file and refresh again.
+
+Keep `version` at 1. The whole document is limited to 1 MiB. The core checks the file and asks the installed engine to validate local changes before replacing `catalog.cache.json`. A missing or invalid cache falls back to the bundled catalog. The app never uploads settings or keys to GitHub.
+
+- `fal` lists supported endpoint IDs and positive ranks. Add only endpoints that map to a Forja stage. A new connection starts with this list. Existing connections keep their choices and see new recommendations first when browsing.
+- `prices` supplies default USD rates per `generation`, `second` or `hour`. Use `views_usd` for the price of a generation with side views. User settings have priority.
+- `local` sets each bundled model's `rank` and optionally `name`, `description`, `vram_gb`, `disk_gb` and `defaults`. Values must fit the adapter's parameter definitions. Omitted bundled models keep their original settings.
+
+To offer a local variant, add a row like this to `local`.
+
+```json
+{ "id": "triposg-draft", "base": "triposg", "rank": 7, "name": "TripoSG Draft", "defaults": { "steps": 17 } }
+```
+
+A variant has its own installation and inherits the base adapter, hardware support, license and file layout. Use a new ID for each set of weights and keep published variants available so existing installs remain manageable. For a checkpoint under the same license, a variant may supply `weights` with a Hugging Face `repo`, a 40-character commit `revision` and a `sha256` object mapping existing ONNX or safetensors file paths to their digests. The original manifest supplies all other files. Installation remains explicit. A new inference implementation still needs a reviewed adapter or a separate model package.
 
 ## Adding a model to the catalog
 

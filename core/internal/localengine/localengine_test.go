@@ -121,6 +121,7 @@ func (m *messages) count(msg string) int {
 func newFake(t *testing.T, mode, timeout string) *fake {
 	t.Helper()
 	dir := t.TempDir()
+	t.Setenv("FORJA_CONFIG_DIR", filepath.Join(dir, "config"))
 	f := &fake{t: t, starts: filepath.Join(dir, "starts"), log: filepath.Join(dir, "logs", "engine.log"),
 		said: &messages{Handler: slog.NewTextHandler(io.Discard, nil)}}
 	t.Setenv(fakeEngineEnv, mode)
@@ -169,13 +170,15 @@ func (f *fake) gone(port string) {
 	f.t.Fatalf("the engine process on port %s is still running", port)
 }
 
-func TestTheEngineIsToldWhichBlenderTheUserSet(t *testing.T) {
+func TestTheEngineGetsTheCatalogAndOptionalBlenderPath(t *testing.T) {
+	t.Setenv("FORJA_CONFIG_DIR", t.TempDir())
+	catalog := "FORJA_MODEL_CATALOG=" + config.CatalogCache()
 	cfg := &config.Loaded{}
-	if env := Env(cfg); len(env) != 0 {
+	if env := Env(cfg); !slices.Equal(env, []string{catalog}) {
 		t.Fatalf("without blender.path the engine looks for Blender itself, got %v", env)
 	}
 	cfg.Blender.Path = "/opt/blender/blender"
-	if env := Env(cfg); !slices.Equal(env, []string{"FORJA_BLENDER=/opt/blender/blender"}) {
+	if env := Env(cfg); !slices.Equal(env, []string{"FORJA_BLENDER=/opt/blender/blender", catalog}) {
 		t.Fatalf("env %v", env)
 	}
 }

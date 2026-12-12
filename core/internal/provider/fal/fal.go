@@ -27,6 +27,7 @@ import (
 	"sync"
 	"time"
 
+	"forja/internal/config"
 	"forja/internal/engineapi"
 	"forja/internal/provider"
 	"forja/internal/store"
@@ -34,22 +35,6 @@ import (
 
 // Vendor is the config value that selects this provider: kind = "api", vendor = "fal".
 const Vendor = "fal"
-
-// Recommended endpoints are added when fal.ai is connected and listed first; each was checked
-// to map onto Forja's stages. Higher rank first.
-var Recommended = []struct {
-	ID   string
-	Rank int
-}{
-	{"hunyuan-3d/v3.6/image-to-3d", 32},
-	{"fal-ai/hunyuan-3d/v3.1/pro/image-to-3d", 30},
-	{"fal-ai/trellis-2", 28},
-	{"tripo3d/p2/image-to-3d", 27},
-	{"tripo3d/h3.1/image-to-3d", 26},
-	{"meshy/v7.1/image-to-3d", 24},
-	{"fal-ai/hyper3d/rodin/v2.5", 22},
-	{"fal-ai/trellis-2/retexture", 20},
-}
 
 // APIBase and QueueBase are fal's endpoints; tests point them at a fake server.
 var (
@@ -59,15 +44,16 @@ var (
 
 // RecommendedIDs lists the recommended endpoints, for a newly connected hub.
 func RecommendedIDs() []string {
-	out := make([]string, len(Recommended))
-	for i, r := range Recommended {
+	recommended := config.Catalog().Fal
+	out := make([]string, len(recommended))
+	for i, r := range recommended {
 		out[i] = r.ID
 	}
 	return out
 }
 
 func rankOf(id string) (int, bool) {
-	for _, r := range Recommended {
+	for _, r := range config.Catalog().Fal {
 		if r.ID == id {
 			return r.Rank, true
 		}
@@ -512,14 +498,46 @@ func (p *Provider) Search(ctx context.Context, query, cursor string) (*engineapi
 	if page.HasMore {
 		out.NextCursor = page.NextCursor
 	}
+	// Existing connections keep the user's selection. Surface newly recommended endpoints
+	// first, even if fal lists them much later or in a different category.
+	ids := make([]string, 0, len(page.Models))
+	if query == "" && cursor == "" {
+		var missing []string
+		for _, id := range RecommendedIDs() {
+			if !slices.Contains(p.enabled, id) {
+				ids = append(ids, id)
+				if entries[id] == nil {
+					missing = append(missing, id)
+				}
+			}
+		}
+		if len(missing) > 0 {
+			extra, _ := p.describe(ctx, missing)
+			for _, id := range missing {
+				if e := extra[id]; e != nil {
+					entries[id] = e
+				}
+			}
+		}
+	}
 	for _, m := range page.Models {
-		e := entries[m.EndpointID]
+		if query == "" && !slices.Contains(p.enabled, m.EndpointID) {
+			if _, recommended := rankOf(m.EndpointID); recommended {
+				continue
+			}
+		}
+		ids = append(ids, m.EndpointID)
+	}
+	for _, id := range ids {
+		e := entries[id]
+		if e == nil {
+			continue
+		}
 		model := e.model()
-		_, recommended := rankOf(m.EndpointID)
 		out.Models = append(out.Models, engineapi.CatalogModel{
-			ID: m.EndpointID, Name: e.Name, Description: e.Description, Thumbnail: e.Thumbnail, License: model.License,
-			Price: e.Price, Tasks: model.Tasks, Problem: e.Problem, Added: slices.Contains(p.enabled, m.EndpointID),
-			Recommended: recommended,
+			ID: id, Name: e.Name, Description: e.Description, Thumbnail: e.Thumbnail, License: model.License,
+			Price: e.Price, Tasks: model.Tasks, Problem: e.Problem, Added: slices.Contains(p.enabled, id),
+			Recommended: model.Recommended,
 		})
 	}
 	return out, nil

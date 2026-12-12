@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"forja/internal/config"
+	"forja/internal/engineapi"
 	"forja/internal/provider/fal"
 	"forja/internal/secrets"
 )
@@ -66,6 +67,65 @@ func fakeFal(t *testing.T) {
 	t.Cleanup(func() { fal.APIBase, fal.QueueBase = api, queue })
 }
 
+func TestCatalogUpdateChangesHubRecommendations(t *testing.T) {
+	ts, _, _ := newServer(t)
+	catalog := *config.Catalog()
+	catalog.Fal = []config.Recommendation{{ID: "x/new-3d", Rank: 44}}
+	raw, _ := json.Marshal(catalog)
+	if err := os.MkdirAll(os.Getenv("FORJA_CONFIG_DIR"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(config.CatalogFile(), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	var preview config.CatalogCheck
+	if code := call(t, ts, "GET", "/v1/models/catalog-update", nil, &preview); code != 200 || !preview.Available {
+		t.Fatal(code, preview)
+	}
+	if _, err := os.Stat(config.CatalogCache()); !os.IsNotExist(err) {
+		t.Fatal("preview wrote a cache")
+	}
+	var out CatalogUpdate
+	if code := call(t, ts, "POST", "/v1/models/update-catalog", nil, &out); code != 200 || !out.Changed || out.LocalChanged {
+		t.Fatal(code, out)
+	}
+	secrets.InMemory()
+	fakeFal(t)
+	if code := call(t, ts, "POST", "/v1/providers", map[string]string{"kind": "api", "vendor": "fal", "token": "fal-test"}, nil); code != 201 {
+		t.Fatal(code)
+	}
+	var models []ModelView
+	call(t, ts, "GET", "/v1/models?provider=fal&fresh=1", nil, &models)
+	if len(models) != 1 || models[0].ID != "x/new-3d" || models[0].Rank != 44 || !models[0].Recommended {
+		t.Fatal(models)
+	}
+	catalog.Fal = []config.Recommendation{{ID: "y/other", Rank: 2}}
+	catalog.Prices = map[string]config.Price{"y/other": {USD: 1.2, Per: config.PerGeneration}}
+	raw, _ = json.Marshal(catalog)
+	if err := os.WriteFile(config.CatalogFile(), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if code := call(t, ts, "POST", "/v1/models/update-catalog", nil, nil); code != 200 {
+		t.Fatal(code)
+	}
+	models = nil
+	call(t, ts, "GET", "/v1/models?provider=fal", nil, &models)
+	if len(models) != 1 || models[0].ID != "x/new-3d" || models[0].Recommended || models[0].Rank != 0 {
+		t.Fatal(models)
+	}
+	var page engineapi.CatalogPage
+	call(t, ts, "GET", "/v1/providers/fal/catalog", nil, &page)
+	if len(page.Models) != 1 || page.Models[0].ID != "y/other" || !page.Models[0].Recommended || page.Models[0].Added || page.Models[0].Price.Amount != 1.2 {
+		t.Fatal(page.Models)
+	}
+	if err := os.WriteFile(config.CatalogFile(), []byte("broken"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if code := call(t, ts, "POST", "/v1/models/update-catalog", nil, nil); code != 422 || fal.RecommendedIDs()[0] != "y/other" {
+		t.Fatal(code)
+	}
+}
+
 func TestAHubConnectsWithAKeyAndItsModelsCanBePinned(t *testing.T) {
 	secrets.InMemory()
 	fakeFal(t)
@@ -92,7 +152,7 @@ func TestAHubConnectsWithAKeyAndItsModelsCanBePinned(t *testing.T) {
 		}
 	}
 	trellis := hosted["fal-ai/trellis-2"]
-	if len(hosted) != len(fal.Recommended) || !trellis.Recommended || !trellis.Paid || trellis.Price == nil || trellis.ProviderLabel != "fal.ai" {
+	if len(hosted) != len(fal.RecommendedIDs()) || !trellis.Recommended || !trellis.Paid || trellis.Price == nil || trellis.ProviderLabel != "fal.ai" {
 		t.Fatalf("hosted models %+v", hosted)
 	}
 	// Paid models are never the automatic choice.
@@ -133,7 +193,7 @@ func TestAHubConnectsWithAKeyAndItsModelsCanBePinned(t *testing.T) {
 		t.Fatalf("removing the pinned model left the pin: %v %v", cfg.Models.Stages, cfg.Routing.Stages)
 	}
 	for _, pc := range cfg.Providers {
-		if pc.ID == "fal" && (len(pc.Models) != len(fal.Recommended) || pc.Models[len(pc.Models)-1] != "x/new-3d") {
+		if pc.ID == "fal" && (len(pc.Models) != len(fal.RecommendedIDs()) || pc.Models[len(pc.Models)-1] != "x/new-3d") {
 			t.Fatalf("models %v", pc.Models)
 		}
 	}

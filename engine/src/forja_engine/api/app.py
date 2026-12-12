@@ -22,6 +22,7 @@ from forja_engine.adapters.builtin import offered
 from forja_engine.api.version import API_VERSION
 from forja_engine.devices import detect
 from forja_engine.install import STEPS, Installer, InstallError, Reporter, _run
+from forja_engine.model_updates import load_registry as catalog_registry
 from forja_engine.registry import Manifest, ManifestError, Registry, wrong_os
 from forja_engine.runs import RunManager, RunRequest
 from forja_engine.scheduler import Scheduler
@@ -87,7 +88,7 @@ def create_app(cfg: EngineConfig) -> FastAPI:
     report = detect(cfg.store_root)
 
     def load_registry() -> Registry:
-        return Registry.load(cfg.manifest_dirs).bind(cfg.envs(), cfg.models())
+        return catalog_registry(cfg.manifest_dirs).bind(cfg.envs(), cfg.models())
 
     registry = load_registry()
     budgets = {d.id: max(0, d.vram_bytes - cfg.vram_reserve_bytes) for d in report.devices}

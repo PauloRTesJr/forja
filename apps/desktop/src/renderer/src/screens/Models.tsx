@@ -64,7 +64,7 @@ function groupsOf(models: Model[]): [string, Model[]][] {
   return [...by.entries()].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b)).map(([use, list]) => [use, orderModels(list)])
 }
 
-export function Models() {
+export function Models({ available, updating, onUpdate }: { available: boolean; updating: boolean; onUpdate: () => void }) {
   const toast = useToast()
   const qc = useQueryClient()
   const models = useQuery({ queryKey: keys.models, queryFn: fetchModels })
@@ -120,6 +120,14 @@ export function Models() {
   return (
     <div className="screen capped">
       <ScreenHead title="Models" sub="Which model runs each step, and where.">
+        <button
+          className="btn"
+          onClick={onUpdate}
+          disabled={updating}
+          title="Check for local models, fal.ai recommendations and default prices. No models will be installed."
+        >
+          {updating ? 'Checking…' : available ? 'Apply catalog update' : 'Update catalog'}
+        </button>
         <button
           className="btn"
           onClick={() => free.mutate()}
@@ -212,7 +220,7 @@ export function Models() {
             <span>
               {hub
                 ? `Search ${hub.label}'s image-to-3D catalog and add the models you want to choose from.`
-                : 'Connect fal.ai to use Hunyuan3D 3.1 Pro, TRELLIS 2, Tripo, Meshy, Rodin and more with one API key. Paid per image, and used only when you choose one for a step.'}
+                : 'Connect fal.ai to use the recommended hosted models with one API key. Paid per image, and used only when you choose one for a step.'}
             </span>
           </div>
           <button className="btn" onClick={() => (hub ? setBrowsing(true) : setConnecting(true))}>

@@ -233,8 +233,18 @@ func TestABadKeyAndAnUnusableModelSaySo(t *testing.T) {
 	}
 	p, _ = newProvider(t, f, key)
 	page, err := p.Search(context.Background(), "", "")
-	if err != nil || len(page.Models) != 2 {
+	recommended := RecommendedIDs()
+	if err != nil || len(page.Models) != len(recommended)+2 {
 		t.Fatalf("search %+v %v", page, err)
+	}
+	for i, id := range recommended {
+		if m := page.Models[i]; m.ID != id || !m.Recommended || m.Added {
+			t.Fatalf("recommendation %d: %+v", i, m)
+		}
+	}
+	filtered, err := p.Search(context.Background(), "fake", "")
+	if err != nil || len(filtered.Models) != 2 {
+		t.Fatalf("filtered search %+v %v", filtered, err)
 	}
 	for _, m := range page.Models {
 		if m.ID == "fal-ai/fake-video" && m.Problem == "" {
