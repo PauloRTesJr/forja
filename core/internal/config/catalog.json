@@ -15,18 +15,46 @@
   ],
   "fal": [
     { "id": "hunyuan-3d/v3.6/image-to-3d", "rank": 32 },
+    { "id": "meshy/v7.5/image-to-3d", "rank": 31 },
     { "id": "fal-ai/hunyuan-3d/v3.1/pro/image-to-3d", "rank": 30 },
+    { "id": "tripo3d/h3.5/image-to-3d", "rank": 29 },
     { "id": "fal-ai/trellis-2", "rank": 28 },
     { "id": "tripo3d/p2/image-to-3d", "rank": 27 },
     { "id": "tripo3d/h3.1/image-to-3d", "rank": 26 },
+    { "id": "meshy/v7.5/multi-image-to-3d", "rank": 25 },
     { "id": "meshy/v7.1/image-to-3d", "rank": 24 },
+    { "id": "meshy/t2.5/image-to-3d", "rank": 23 },
     { "id": "fal-ai/hyper3d/rodin/v2.5", "rank": 22 },
-    { "id": "fal-ai/trellis-2/retexture", "rank": 20 }
+    { "id": "hyper3d/lowpoly/image-to-3d", "rank": 21 },
+    { "id": "fal-ai/trellis-2/retexture", "rank": 20 },
+    { "id": "meshy/t2/image-to-3d", "rank": 19 },
+    { "id": "fal-ai/hyper3d/rodin/v2.5/fast", "rank": 18 },
+    { "id": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d", "rank": 17 },
+    { "id": "hitem3d/hi3d/v3.0/image-to-3d", "rank": 16 },
+    { "id": "hitem3d/hi3d/v3.0/multi-view-to-3d", "rank": 15 },
+    { "id": "hitem3d/hi3d/image-to-3d", "rank": 14 },
+    { "id": "hitem3d/hi3d/multi-view-to-3d", "rank": 13 }
   ],
   "prices": {
     "runpod-serverless-4090": { "label": "RunPod serverless, RTX 4090 24 GB (flex worker)", "usd": 0.00031, "per": "second" },
     "runpod-pod-4090": { "label": "RunPod pod, RTX 4090 on demand", "usd": 0.34, "per": "hour" },
     "hunyuan-3d/v3.6/image-to-3d": { "label": "Hunyuan 3D v3.6 on fal.ai, textured", "usd": 1.40, "views_usd": 2.00, "per": "generation" },
-    "fal-ai/hunyuan-3d/v3.1/pro/image-to-3d": { "label": "Hunyuan 3D v3.1 Pro on fal.ai, textured with PBR", "usd": 0.525, "views_usd": 0.675, "per": "generation" }
+    "fal-ai/hunyuan-3d/v3.1/pro/image-to-3d": { "label": "Hunyuan 3D v3.1 Pro on fal.ai, textured with PBR", "usd": 0.525, "views_usd": 0.675, "per": "generation" },
+    "meshy/v7.5/image-to-3d": { "label": "Meshy 7.5 on fal.ai, 2K textures", "usd": 1.20, "per": "generation" },
+    "tripo3d/h3.5/image-to-3d": { "label": "Tripo H3.5 on fal.ai, standard textures", "usd": 0.40, "per": "generation" },
+    "tripo3d/p2/image-to-3d": { "label": "Tripo P2 on fal.ai, standard textures", "usd": 1.10, "per": "generation" },
+    "tripo3d/h3.1/image-to-3d": { "label": "Tripo H3.1 on fal.ai, standard textures", "usd": 0.30, "per": "generation" },
+    "meshy/v7.5/multi-image-to-3d": { "label": "Meshy 7.5 multi-image on fal.ai, 2K textures", "usd": 1.20, "per": "generation" },
+    "meshy/v7.1/image-to-3d": { "label": "Meshy 7.1 on fal.ai, textured", "usd": 1.20, "per": "generation" },
+    "meshy/t2.5/image-to-3d": { "label": "Meshy T2.5 on fal.ai, textured", "usd": 0.60, "per": "generation" },
+    "hyper3d/lowpoly/image-to-3d": { "label": "Hyper3D Low Poly on fal.ai", "usd": 0.20, "per": "generation" },
+    "fal-ai/trellis-2/retexture": { "label": "TRELLIS.2 Retexture on fal.ai, 1024p", "usd": 0.24, "per": "generation" },
+    "meshy/t2/image-to-3d": { "label": "Meshy T2 on fal.ai, textured", "usd": 0.60, "per": "generation" },
+    "fal-ai/hyper3d/rodin/v2.5/fast": { "label": "Rodin 2.5 Fast on fal.ai", "usd": 0.10, "per": "generation" },
+    "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d": { "label": "Hunyuan 3D v3.1 Rapid on fal.ai, textured with PBR", "usd": 0.375, "per": "generation" },
+    "hitem3d/hi3d/v3.0/image-to-3d": { "label": "Hi3D v3.0 on fal.ai, Quality with PBR", "usd": 2.10, "per": "generation" },
+    "hitem3d/hi3d/v3.0/multi-view-to-3d": { "label": "Hi3D v3.0 multi-view on fal.ai, Quality with PBR", "usd": 2.10, "per": "generation" },
+    "hitem3d/hi3d/image-to-3d": { "label": "Hi3D v2.1 on fal.ai, Fast with PBR", "usd": 0.50, "per": "generation" },
+    "hitem3d/hi3d/multi-view-to-3d": { "label": "Hi3D v2.1 multi-view on fal.ai, Fast with PBR", "usd": 0.50, "per": "generation" }
   }
 }

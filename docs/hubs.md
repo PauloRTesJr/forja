@@ -15,7 +15,9 @@ forja hubs connect fal < fal-key.txt
 forja hubs ls
 ```
 
-Forja tests the key, keeps it in the OS keychain (never in a file), and adds its recommended models: Hunyuan3D 3.1 Pro, TRELLIS.2, Tripo P2, Tripo 3.1, Meshy 7.1, Rodin 2.5 and TRELLIS.2 retexture. Each was checked to map onto Forja's stages.
+Forja tests the key, keeps it in the OS keychain and adds the [current recommendations](../core/internal/config/catalog.json). These include Meshy 7.5, Tripo H3.5, Hunyuan 3D v3.6 and Hyper3D Low Poly.
+
+Already connected? [Update the catalog](models.md#refresh-the-model-catalog), then open the fal.ai hub to add the models you want. Updating keeps your current selection, stage pins and custom prices. From the CLI, run `forja models update-catalog` and then `forja hubs search fal` to see the new recommendations first.
 
 ## Find and add other models
 
