@@ -706,6 +706,18 @@ func (f *fakeProvider) runsSince(before int) string {
 func TestASampleMeasuresEveryStage(t *testing.T) {
 	r, fp, _, _, img := setup(t)
 	ctx := context.Background()
+	// Give planning and inference measurable work even on a coarse system clock.
+	load := r.config
+	r.config = func(project string) (*config.Loaded, error) {
+		time.Sleep(20 * time.Millisecond)
+		return load(project)
+	}
+	fp.set(func(f *fakeProvider) {
+		f.gate = func(context.Context, engineapi.RunRequest, chan<- engineapi.Event) error {
+			time.Sleep(20 * time.Millisecond)
+			return nil
+		}
+	})
 	measure := func() Sample {
 		t.Helper()
 		job, done, err := r.Measure(ctx, SubmitRequest{Input: img, Preset: "draft", Sheet: library.SheetKeep})

@@ -322,7 +322,10 @@ func TestAJobSaysWhenItStartedAndHowLongItTook(t *testing.T) {
 	hold := make(chan struct{})
 	fp.set(func(f *fakeProvider) { f.hold = hold })
 	ctx := context.Background()
+	// Hold the worker until Submit has taken its snapshot of the queued job.
+	r.gate.Lock()
 	last, err := r.Submit(ctx, SubmitRequest{Input: img, Preset: "draft"})
+	r.gate.Unlock()
 	if err != nil {
 		t.Fatal(err)
 	}
