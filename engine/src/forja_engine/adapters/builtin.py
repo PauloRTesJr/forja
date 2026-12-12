@@ -417,6 +417,8 @@ class Export(Adapter):
 class ViewsDetect(Adapter):
     """Says whether the cut-out is a sheet of several views of one subject (ops/views.py)."""
 
+    version = "2"
+
     def capabilities(self) -> Capabilities:
         return Capabilities(tasks=(StageType.VIEWS_DETECT,), devices=CPU)
 

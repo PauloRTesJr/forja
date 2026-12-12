@@ -19,17 +19,20 @@ SKIN = (150, 60, 40)
 
 
 def figure(draw: ImageDraw.ImageDraw, box, kind: str) -> None:
-    """A tailed creature in A-pose, seen from the front, its left side, or its back."""
+    """A tailed creature in A-pose, seen from the front, its left or right side, or its back."""
     x0, y0, x1, y1 = box
     w, h = x1 - x0, y1 - y0
+    flip = kind == "right"
 
     def r(a, b, c, d):
+        if flip:
+            a, c = 1 - c, 1 - a
         return [x0 + a * w, y0 + b * h, x0 + c * w, y0 + d * h]
 
     def poly(*pts):
-        return [(x0 + px * w, y0 + py * h) for px, py in pts]
+        return [(x0 + ((1 - px) if flip else px) * w, y0 + py * h) for px, py in pts]
 
-    if kind == "side":
+    if kind in ("side", "right"):
         draw.ellipse(r(0.35, 0.0, 0.65, 0.12), fill=255)
         draw.rectangle(r(0.3, 0.12, 0.7, 0.55), fill=255)
         draw.rectangle(r(0.35, 0.55, 0.65, 1.0), fill=255)
@@ -93,6 +96,19 @@ def test_a_turnaround_sheet_gets_a_view_per_figure():
     assert {p["kind"] for p in left_out} == {"detail", "figure"}
 
 
+def test_a_grid_of_four_views_gets_front_and_back_over_the_sides():
+    grid = [
+        ((60, 40, 560, 560), "front"),
+        ((660, 40, 1160, 560), "back"),
+        ((230, 620, 390, 1140), "side"),
+        ((830, 620, 990, 1140), "right"),
+    ]
+    _, cutout = images((1220, 1180), grid)
+    found = views.detect(cutout)
+    assert found["sheet"]
+    assert [p["view"] for p in found["parts"]] == ["front", "back", "left", "right"]
+
+
 def test_boxes_are_in_full_resolution_pixels():
     big = [((x0 * 3, y0 * 3, x1 * 3, y1 * 3), kind) for (x0, y0, x1, y1), kind in SHEET]
     _, cutout = images((1214 * 3, 1295 * 3), big)
@@ -109,8 +125,14 @@ def test_boxes_are_in_full_resolution_pixels():
         [((50, 300, 250, 700), "side"), ((350, 300, 550, 700), "side"), ((650, 300, 850, 700), "side")],
         # A character and a small prop beside it.
         [((100, 100, 500, 900), "front"), ((600, 700, 800, 900), "side")],
+        [
+            ((50, 50, 250, 450), "side"),
+            ((550, 50, 750, 450), "side"),
+            ((50, 550, 250, 950), "side"),
+            ((550, 550, 750, 950), "side"),
+        ],
     ],
-    ids=["one figure", "copies", "different heights"],
+    ids=["one figure", "copies", "different heights", "grid of copies"],
 )
 def test_other_images_are_not_sheets(shapes):
     _, cutout = images((1000, 1000), shapes)

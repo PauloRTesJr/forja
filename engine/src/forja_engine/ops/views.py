@@ -9,6 +9,7 @@ and proposes a view for each; `split` cuts the chosen ones out as images of thei
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any
 
 import numpy as np
@@ -28,6 +29,9 @@ ROW_VIEWS: dict[int, tuple[str, ...]] = {
     4: ("front", "left", "back", "right"),
     5: ("front", "", "left", "", "back"),
 }
+# Two rows of two, one figure above the other: the four-view grid image generators and artists
+# make, front and back over the two sides.
+GRID_VIEWS = (("front", "back"), ("left", "right"))
 WORK_SIDE = 768  # detection runs on the mask scaled down to this; boxes are scaled back up
 MIN_AREA = 0.002  # of the image: captions, sparks and specks are smaller
 CUT = 0.5  # a part whose box edge is this solid was cut by a frame: a close-up, not a figure
@@ -141,12 +145,37 @@ def _copies(row: list[_Part]) -> bool:
     return True
 
 
+def _grid(rows: list[list[_Part]]) -> list[list[_Part]] | None:
+    """Two rows of two figures of similar height, each above the other, or None.
+
+    Each row alone looks like props: a front and a back, or a left and a right side, share one
+    outline mirrored. Across the grid they differ, so the copies check runs on all four.
+    """
+    for top, bottom in pairwise(rows):
+        if len(top) != 2 or len(bottom) != 2:
+            continue
+        four = top + bottom
+        heights = [p.height for p in four]
+        stacked = all(
+            t.box[0] <= (b.box[0] + b.box[2]) / 2 <= t.box[2] for t, b in zip(top, bottom, strict=True)
+        )
+        if stacked and min(heights) / max(heights) >= SIMILAR_HEIGHT and not _copies(four):
+            return [top, bottom]
+    return None
+
+
 def _label_views(parts: list[_Part], height: int) -> bool:
     """Proposes a view for each part of a sheet; returns whether the image is one."""
     figures = [p for p in parts if p.figure]
     rows = _rows(figures, height)
     if not rows:
         return False
+    grid = _grid(rows)
+    if grid:
+        for row, grid_names in zip(grid, GRID_VIEWS, strict=True):
+            for p, name in zip(row, grid_names, strict=True):
+                p.view = name
+        return True
     row = max(rows, key=lambda r: (len(r), sum(p.area for p in r)))
     heights = [p.height for p in row]
     if len(row) < 2 or min(heights) / max(heights) < SIMILAR_HEIGHT or _copies(row):
