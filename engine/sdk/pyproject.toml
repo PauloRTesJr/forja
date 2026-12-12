@@ -1,6 +1,6 @@
 [project]
 name = "forja-engine-sdk"
-version = "0.3.0-rc.1"
+version = "0.3.0-rc.2"
 description = "Stage interfaces and conformance suite for Forja model adapters"
 readme = "README.md"
 license = "Apache-2.0"
