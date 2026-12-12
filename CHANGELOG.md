@@ -3,6 +3,67 @@
 Every change to Forja, newest first, generated from the commit history (`make changelog`).
 App, core and engine share one version.
 
+## 0.4.0 (2026-12-12)
+
+### Features
+
+- engine: keep a painter's roughness and metallic maps through texture.match and the bake
+- engine: add Pixal3D and TRELLIS.2 shape models and TRELLIS.2 Paint
+- core: recommend Tripo P2 among fal.ai's models
+- core: retry, remove and resume jobs, rename and page assets, and make failures recoverable
+- desktop: rebuild the interface as a calm tool UI and make every flow recover
+- engine: project the back and side views in texture.match
+- desktop: give the interface a forge theme with its own icons and motion
+- desktop: lay out Generate, Queue and the asset page like the forge mockup
+- say when a job's side views will not change a stage's result
+- engine: sharpen Hunyuan3D-2 Paint's views and vary them by seed
+- optionally paint a denser mesh and bake its colors onto the low-poly
+- core: set roughness and metallic per material on an asset
+- desktop: set roughness and metallic per material on the asset page
+- record what each stage measured about its output
+- engine: project the full-size reference in texture.match
+- desktop: say on a sheet of views which model will not read them
+- site: add the project page and its GitHub Pages deploy
+- core: add Hunyuan 3D v3.6 on fal with labeled side views and PBR
+- engine: recognize four reference views in a two-by-two grid
+- check for catalog updates on startup and apply them on demand
+- desktop: redesign Forja as a dwarven forge with a darkened hall backdrop
+- catalog: add 12 fal.ai recommendations and price textured generations
+- generation: restore Hero reference detail and improve mesh cleanup and baking
+
+### Fixes
+
+- core: stop the races that lost a fast job's events and refused a sheet answer
+- engine: send a task's last state before ending its event stream
+- docker: copy the adapter SDK before the engine image installs its dependencies
+- desktop: stop the app crashing when a model without a thumbnail is hovered
+- engine: keep serving through worker crashes, cancels and bad inputs
+- engine: keep LODs closed along UV seams
+- cli: print a stage's notes and measures when its outputs arrive
+- core: keep one metallic-roughness map when it is shared with occlusion
+- engine: keep decimated meshes closed and rigged meshes on their baked normals
+- core: charge hosted Hunyuan models what fal bills, with side views
+- core: announce a started job before its run can publish updates
+- core: wait for queue recovery on shutdown and job persistence in tests
+
+### Documentation
+
+- decisions: record the quality improvements (42 to 48)
+- refresh README with showcase media
+- refresh the README and guides for the dwarven forge layout
+
+### Continuous integration
+
+- release: keep release build artifacts for one day
+
+### Tests
+
+- core: cancel the fal run only after the provider read its status
+- core: ignore the running job's own updates when a finished job is removed
+- core: wait for each worker's final save before checking job results
+- core: control job start and sample timings across platforms
+- core: check benchmark quality regressions independently of wall-clock noise
+
 ## 0.2.0 (2026-10-25)
 
 ### Features
