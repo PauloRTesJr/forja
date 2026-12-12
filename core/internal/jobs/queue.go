@@ -240,12 +240,26 @@ func (r *Runner) leftovers() {
 // What they ran while looking for a sheet of views is run again; the answer they were given
 // stands. A benchmark's sample is not resumed: nobody measures it any more.
 func (r *Runner) Resume(ctx context.Context) {
+	// Startup runs in the background. Close must also wait for the initial
+	// library read, even when there are no queued jobs to start.
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return
+	}
+	r.runs.Add(1)
+	r.mu.Unlock()
+	defer r.runs.Done()
+
 	queued, err := r.db.Queued(ctx)
 	if err != nil {
 		r.log.Warn("could not list the jobs to start again", "err", err)
 		return
 	}
 	for _, q := range queued {
+		if r.isClosed() {
+			return
+		}
 		if !r.claim(q.ID) {
 			continue
 		}

@@ -349,8 +349,12 @@ func TestAJobSaysWhenItStartedAndHowLongItTook(t *testing.T) {
 	if want := got.FinishedAt.Sub(*got.StartedAt).Seconds(); got.DurationSec != want || got.DurationSec <= 0 {
 		t.Fatalf("duration %v s, want the %v s from start to finish", got.DurationSec, want)
 	}
-	// The same from the library, as a list read after a restart shows it.
-	saved, _ := r.db.Job(ctx, last.ID)
+	// The in-memory job can finish before the worker commits it to the library.
+	r.runs.Wait()
+	saved, err := r.db.Job(ctx, last.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if saved.StartedAt == nil || saved.DurationSec <= 0 {
 		t.Fatalf("saved: started %v, %v s", saved.StartedAt, saved.DurationSec)
 	}
