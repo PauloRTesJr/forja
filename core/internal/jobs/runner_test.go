@@ -257,7 +257,14 @@ func wait(t *testing.T, r *Runner, id string) *library.Job {
 	for time.Now().Before(deadline) {
 		j, err := r.Job(context.Background(), id)
 		if err == nil && j.Status.Done() {
-			return j
+			// The in-memory job can finish before its final save. Wait for
+			// this worker to leave, even if other jobs are still running.
+			r.mu.Lock()
+			_, active := r.active[id]
+			r.mu.Unlock()
+			if !active {
+				return j
+			}
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
