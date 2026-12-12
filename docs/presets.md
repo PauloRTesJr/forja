@@ -17,7 +17,9 @@ Local painters produce base color only. Roughness and metallic are constants, th
 
 ## Optional stages
 
-On **Generate**, choose an **Asset preset**. Its optional stages appear under **Finishing options** and are off by default. **Draft** has no optional stages. From the CLI, `--with <stage>` turns one on and `--skip <stage>` turns it off.
+On **Generate**, choose an **Asset preset**. Its optional stages appear under **Finishing options**. **Hero character** enables **Match the reference colors** by default. The other switches start off. Generate remembers your choices per preset. **Draft** has no optional stages. From the CLI, `--with <stage>` turns one on and `--skip <stage>` turns it off.
+
+Matching adds CPU time, especially with multiple views. The front must reach 80% silhouette overlap before projection. Each additional view needs 75%. Color correction fades as the front fit drops from 80% to 50%. At 50% or less the painter's colors stay unchanged. To keep the painter's lighting or avoid projecting shadows from a photograph, turn matching off.
 
 | Switch | Stage | Presets | What it does |
 |---|---|---|---|
@@ -29,6 +31,7 @@ On **Generate**, choose an **Asset preset**. Its optional stages appear under **
 
 ```sh
 forja generate chest.png --with match
+forja generate knight.png --preset hero-character --skip match
 forja generate chest.png --with dense
 forja generate knight.png --preset hero-character --with remesh --with rig
 ```

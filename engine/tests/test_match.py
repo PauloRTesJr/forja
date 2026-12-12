@@ -88,10 +88,36 @@ def test_match_finds_the_side_view_the_reference_was_drawn_from():
     assert abs(seen.view.yaw - 25.0) < 4 and seen.iou > 0.95
 
 
-def test_match_only_recolors_when_the_shape_does_not_fit():
+def test_alignment_cannot_paint_transparent_pixels_onto_the_subject(monkeypatch):
+    def shift(rendered, *_args):
+        return np.broadcast_to([16.0, 0.0], (*rendered.shape, 2))
+
+    monkeypatch.setattr(match, "flow", shift)
+    ref = reference(np.full((200, 200), 0.9))
+    tex = Image.new("RGB", (128, 128), (120, 120, 120))
+    r = match.match(plane(), tex, ref)
+    rgb = np.asarray(r.texture)
+    assert rgb.min() >= 120
+    assert rgb[64, 64, 0] > 220
+    assert rgb[64, 124, 0] == 120
+
+
+def test_projection_extends_the_new_color_across_uv_gutters():
+    subject = plane()
+    subject.visual.uv = subject.visual.uv * 0.5 + 0.25
+    ref = reference(np.full((200, 200), 0.9))
+    tex = Image.new("RGB", (128, 128), (120, 120, 120))
+    r = match.match(subject, tex, ref, align=False, feather=0)
+    rgb = np.asarray(r.texture)
+    assert rgb[64, 32, 0] > 220
+    assert np.array_equal(rgb[64, 31], rgb[64, 32])
+
+
+def test_a_very_poor_fit_leaves_the_painters_colors_alone():
     bar = reference(checker(200, 8)[:, :40], at=(108, 28))  # a thin bar, nothing like a square
     r = match.match(plane(), gradient(128), bar)
     assert r.iou < 0.8 and r.reprojected == 0.0
+    assert r.texture.tobytes() == gradient(128).tobytes()
 
 
 def test_stage_keeps_geometry_uvs_and_material_factors(tmp_path):
@@ -262,7 +288,7 @@ def test_stage_projects_the_side_views_it_is_given(tmp_path, scene, caplog):
         result = TextureMatch().run(ctx)[0].path
     assert caplog.text.count("view fits at IoU") == 3 and "projected onto" in caplog.text
     got = m.load(result).visual.material.baseColorTexture
-    assert got is not None and TextureMatch.version == "4"
+    assert got is not None and TextureMatch.version == "5"
     shown = match.MatchResult(got, runs["sides"].view, 1.0, (0, 0, 0), 0.0)
     assert s.error(shown, "back") < 0.5 * s.error(runs["front"], "back")
 

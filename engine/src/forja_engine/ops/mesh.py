@@ -143,14 +143,18 @@ def cleanup(mesh: trimesh.Trimesh, min_component_ratio: float = 0.01) -> trimesh
     welded = trimesh.Trimesh(mesh.vertices, mesh.faces, process=False)
     welded.merge_vertices(merge_tex=True, merge_norm=True)
     labels = trimesh.graph.connected_component_labels(welded.face_adjacency, node_count=len(welded.faces))
+    multibody = False
     if len(labels) and labels.max() > 0:
         areas = np.bincount(labels, weights=welded.area_faces)
-        keep = (areas >= areas.max() * min_component_ratio)[labels]
+        parts = areas >= areas.max() * min_component_ratio
+        multibody = bool(np.count_nonzero(parts) > 1)
+        keep = parts[labels]
         mesh.update_faces(keep)
         mesh.remove_unreferenced_vertices()
         welded.update_faces(keep)
     before = welded.faces.copy()
-    trimesh.repair.fix_normals(welded)
+    # Total volume hides an inside-out accessory on a larger, correctly oriented body.
+    trimesh.repair.fix_normals(welded, multibody=multibody)
     flipped = (welded.faces != before).any(axis=1)
     if flipped.any():
         faces = mesh.faces.copy()

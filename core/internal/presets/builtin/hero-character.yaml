@@ -35,10 +35,9 @@ stages:
     optional:
       label: Match the reference colors
       help: >-
-        Painting models can drift from the reference image's colors. This step pulls the
-        painted texture back toward them, and projects the reference onto the parts of the
-        asset it shows. When the job has back and side views, those are projected too.
-      default: false
+        Restore details such as eyes, markings and fabric from reference views that fit
+        the mesh. Turn this off to keep the painter's colors and save processing time.
+      default: true
   - { id: bake, use: bake, inputs: [match, cleanup] }
   # Rigs the mesh that ships, before the LODs, so every level carries the same skin.
   - id: rig

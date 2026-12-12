@@ -25,7 +25,7 @@ import os
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypeVar
 
 import numpy as np
 import trimesh
@@ -358,7 +358,12 @@ def sample_color(mesh: trimesh.Trimesh, tris: NDArray[np.int64], bary: F) -> F32
     return _Colors(mesh).at(tris, bary)
 
 
-def fill_gutters(tex: F32, covered: NDArray[np.bool_], keep: NDArray[np.bool_] | None = None) -> F32:
+_Float = TypeVar("_Float", bound=np.floating[Any])
+
+
+def fill_gutters(
+    tex: NDArray[_Float], covered: NDArray[np.bool_], keep: NDArray[np.bool_] | None = None
+) -> NDArray[_Float]:
     """Every uncovered texel takes the value of its nearest covered one, except those in `keep`."""
     if covered.all() or not covered.any():
         return tex
@@ -433,14 +438,16 @@ def _to_tangent_space(n_world: F, t: F, b: F, n: F) -> F:
     return _unit(x)
 
 
-def _cast(rays: _Rays, pos: F, normal: F, cage: float) -> tuple[NDArray[np.bool_], NDArray[np.int64], F32]:
+def _cast(
+    rays: _Rays, pos: F, normal: F, cage: float, scales: tuple[float, ...] = _RETRIES
+) -> tuple[NDArray[np.bool_], NDArray[np.int64], F32]:
     """First hits from the cage inward; misses try again from farther cages."""
     n = len(pos)
     hit = np.zeros(n, dtype=bool)
     tris = np.zeros(n, dtype=np.int64)
     bary = np.zeros((n, 3), dtype=np.float32)
     todo = np.arange(n)
-    for scale in _RETRIES:
+    for scale in scales:
         if len(todo) == 0:
             break
         d = cage * scale
@@ -460,10 +467,9 @@ def _auto_cage(rays: _Rays, pos: F, normal: F) -> float:
     if rays.engine != "embree" or len(pos) == 0:
         return 0.02
     pick = np.linspace(0, len(pos) - 1, min(len(pos), 20000)).astype(np.int64)
-    reach = 0.05
-    hit, tris, bary = rays.first_hits(
-        pos[pick] + normal[pick] * reach, -normal[pick], np.full(len(pick), 2 * reach, dtype=np.float32)
-    )
+    # A probe starting 5% away can hit a neighbouring finger or fold first. That inflated
+    # the percentile and made the whole bake reach across gaps. Widen only the misses.
+    hit, tris, bary = _cast(rays, pos[pick], normal[pick], 0.05 / 16, (1, 2, 4, 8, 16))
     if hit.mean() < 0.5:
         return 0.02
     offset = _dot(rays.point(tris[hit], bary[hit]) - pos[pick][hit], normal[pick][hit])

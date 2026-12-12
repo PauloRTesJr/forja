@@ -206,6 +206,7 @@ def _fit_scored(
         return View(yaw, pitch, proj), score
 
     best_view, best = place(yaw0, 0.0)
+    tried = {(yaw0, 0.0)}
     step = (15.0, 10.0)
     center = (yaw0, 0.0)
     while step[0] >= 1.0:
@@ -213,6 +214,9 @@ def _fit_scored(
             for j in (-1, 0, 1):
                 yaw = float(np.clip(center[0] + i * step[0], yaw0 - yaw_range, yaw0 + yaw_range))
                 pitch = float(np.clip(center[1] + j * step[1], *pitch_range))
+                if (yaw, pitch) in tried:
+                    continue
+                tried.add((yaw, pitch))
                 view, score = place(yaw, pitch)
                 if score > best + 1e-6:
                     best_view, best = view, score
@@ -514,12 +518,12 @@ def _project(
     hy, hx = np.nonzero(hit)
     seen = np.zeros((size, size))
     seen[hy, hx] = _tex_at(uv, f, tri_id[hy, hx], bary[hy, hx].astype(np.float64), out) @ _LUMA
-    if align:
+    if align and size > 48:
         block = 2 * round(24 * _scale(size))
         radius = round(16 * _scale(size))
         motion = flow(_fill(seen, hit), rgb @ _LUMA, hit & alpha, block, block // 2, radius)
     else:
-        motion = np.zeros((size, size, 2))
+        motion = None
     tid, tb = raster
     ty, tx = np.nonzero(tid >= 0)
     corners = f[tid[ty, tx]]
@@ -534,19 +538,26 @@ def _project(
     # silhouette edges, and as wide in the picture whatever its resolution.
     near = ndimage.maximum_filter(depth, size=2 * math.ceil(_scale(size)) + 1)
     tol = 0.005 * float(np.linalg.norm(mesh.extents))
-    visible = pos[:, 2] >= near[iy, ix] - tol
+    front = (mesh.face_normals @ rot[2])[tid[ty, tx]] > 0
+    visible = (pos[:, 2] >= near[iy, ix] - tol) & hit[iy, ix] & front
     edge = ndimage.distance_transform_edt(alpha)
-    amount = (
-        reproject
-        * _smoothstep(*facing, nrm[:, 2])
-        * np.clip(edge[iy, ix] / max(feather * size, 1.0), 0, 1)
-        * visible
-    )
-    keep = amount > 0
-    blend = amount[keep, None]
-    ref_at = _sample(rgb, px[keep] + motion[iy[keep], ix[keep]])
-    out[ty[keep], tx[keep]] = out[ty[keep], tx[keep]] * (1 - blend) + ref_at * blend
-    return float(keep.mean()) if len(keep) else 0.0
+    amount = reproject * _smoothstep(*facing, nrm[:, 2]) * visible * alpha[iy, ix]
+    keep = np.flatnonzero(amount > 0)
+    source = px[keep]
+    if motion is not None:
+        source += _sample(motion, source)
+    # Alignment can push a valid surface sample into transparent background. Require
+    # the whole bilinear footprint to be inside the matte, then feather at both edges.
+    distance = _sample(edge[..., None], source)[:, 0]
+    inside = (source >= 0.5).all(1) & (source <= size - 0.5).all(1)
+    valid = inside & (distance >= math.sqrt(2))
+    keep = keep[valid]
+    clearance = np.minimum(distance[valid], edge[iy[keep], ix[keep]])
+    blend = amount[keep] * np.minimum(1, clearance / max(feather * size, 1.0))
+    ref_at = _sample(rgb, source[valid])
+    y, x = ty[keep], tx[keep]
+    out[y, x] += (ref_at - out[y, x]) * blend[:, None]
+    return len(keep) / len(amount) if len(amount) else 0.0
 
 
 # `_rot` turns the mesh about +Y and the camera looks along -Z with image right = +X. Forja's
@@ -734,6 +745,13 @@ def match(
     v = np.asarray(mesh.vertices, dtype=np.float64) @ rot.T
     tri_id, bary, depth = zbuffer(v, f, view.proj, size)
 
+    # A poor silhouette makes pixel correspondences unreliable even for chroma.
+    confidence = float(np.clip((iou - 0.5) / 0.3, 0, 1))
+    if confidence == 0 and iou < min_iou:
+        return MatchResult(
+            texture=texture.convert("RGB"), view=view, iou=iou, shift_lab=(0.0, 0.0, 0.0), reprojected=0.0
+        )
+
     # Pixels where the fitted render and the reference describe the same surface, seen head-on.
     inner = ndimage.binary_erosion(alpha, iterations=max(1, int(size * 0.006)))
     hit = tri_id >= 0
@@ -749,8 +767,8 @@ def match(
     target = srgb_to_lab(ref_rgb[ys, xs])
 
     lab = srgb_to_lab(tex).reshape(-1, 3)
-    moved = color_transfer(rendered, target, lab, color, lightness, clusters, seed)
-    out = lab_to_srgb(moved).reshape(tex.shape)
+    moved = color_transfer(rendered, target, lab, color * confidence, lightness * confidence, clusters, seed)
+    out: F64 = lab_to_srgb(moved).reshape(tex.shape)
     dl, da, db = (float(x) for x in (moved - lab).mean(0))
 
     reprojected = 0.0
@@ -787,6 +805,10 @@ def match(
             hi_view = View(view.yaw, view.pitch, view.proj.resized(hi_size / size))
             hi_ids = zbuffer(v, f, hi_view.proj, hi_size)
             reprojected = project(hi_view, (v, *hi_ids), hi_rgb, hi_alpha)
+
+        # Filtering across a UV seam must see the newly projected colors on both sides.
+        if reprojected or any(share for _, share, _ in done.values()):
+            out = bake.fill_gutters(out, raster[0] >= 0)
 
     img = Image.fromarray((np.clip(out, 0, 1) * 255).round().astype(np.uint8), "RGB")
     return MatchResult(

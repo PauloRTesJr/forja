@@ -184,6 +184,29 @@ func TestBlenderSwitchesSayWhyTheyCannotRunAndRefuseTheJob(t *testing.T) {
 	}
 }
 
+func TestHeroMatchesReferencesUnlessSkipped(t *testing.T) {
+	h := newHarness(t)
+	img := h.image("hero.png")
+	for _, skip := range []bool{false, true} {
+		args := []string{"generate", img, "--preset", "hero-character"}
+		if skip {
+			args = append(args, "--skip", "match")
+		}
+		var jobs []*library.Job
+		h.okJSON(&jobs, args...)
+		if len(jobs) != 1 || jobs[0].Status != library.Succeeded {
+			t.Fatalf("job %+v", jobs)
+		}
+		var ids []string
+		for _, s := range jobs[0].Stages {
+			ids = append(ids, s.ID)
+		}
+		if slices.Contains(ids, "match") == skip {
+			t.Fatalf("skip %v, stages %v", skip, ids)
+		}
+	}
+}
+
 func TestPaintingADenserMeshIsASwitchOnTheCommandLine(t *testing.T) {
 	h := newHarness(t)
 	img := h.image("chest.png")

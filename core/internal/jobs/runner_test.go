@@ -589,7 +589,7 @@ func TestAOneShotModelSkipsTheTextureStageAndWhatRefinesIt(t *testing.T) {
 	os.WriteFile(filepath.Join(project, "forja.toml"), []byte(
 		"[models.stages]\nshape = \"oneshot\"\n[routing.stages]\nshape = \"hub\"\n"), 0o644)
 	j, err := r.Submit(context.Background(), SubmitRequest{Input: img, Preset: "mobile-prop", Project: project,
-		Overrides: map[string]any{"match.enabled": true}})
+		Overrides: map[string]any{"match.enabled": true, "paint.resolution": 2048}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -598,6 +598,9 @@ func TestAOneShotModelSkipsTheTextureStageAndWhatRefinesIt(t *testing.T) {
 	}
 	if got := wait(t, r, j.ID); got.Status != library.Succeeded {
 		t.Fatalf("%s: %s", got.Status, got.Error)
+	}
+	if got := fp.spec("bake").Params["resolution"]; fmt.Sprint(got) != "2048" {
+		t.Fatalf("bake resolution %v, want the skipped painter's 2048", got)
 	}
 	all, _ := r.Presets(project)
 	plan, _ := r.Resolve(context.Background(), project, all["mobile-prop"], nil)

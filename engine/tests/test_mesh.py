@@ -86,6 +86,17 @@ def test_cleanup_keeps_the_texture_of_a_mesh_with_floaters(tmp_path):
     assert bake.has_color(clean)
 
 
+def test_cleanup_orients_a_separate_inside_out_part():
+    body = trimesh.creation.box()
+    part = trimesh.creation.box((0.25, 0.25, 0.25))
+    part.apply_translation([1, 0, 0])
+    part.invert()
+    clean = m.cleanup(trimesh.util.concatenate([body, part]))
+    parts = clean.split()
+    assert len(parts) == 2
+    assert all(p.volume > 0 for p in parts)
+
+
 def test_cleanup_turns_flipped_faces_of_a_textured_mesh_outward():
     """Winding is fixed across UV seams, not island by island, and the UVs stay."""
     import trimesh

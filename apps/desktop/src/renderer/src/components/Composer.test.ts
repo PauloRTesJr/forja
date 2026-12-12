@@ -20,6 +20,13 @@ describe('optionalOverrides', () => {
     ],
   }
 
+  it('uses the Hero preset’s reference matching default until the user changes it', () => {
+    expect(optionalOverrides(preset, (_stage, fallback) => fallback)).toEqual({
+      'remesh.enabled': false,
+      'match.enabled': true,
+    })
+  })
+
   it('sends each switch as the user left it', () => {
     const on = new Set(['remesh'])
     expect(optionalOverrides(preset, (s, d) => on.has(s) || (s !== 'match' && d))).toEqual({

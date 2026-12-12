@@ -50,7 +50,8 @@ class Framing(Adapter):
 
 class Cleanup(Adapter):
     # 2: floaters are dropped by face mask instead of split and joined (keeps textures).
-    version = "2"
+    # 3: orient each retained closed component independently.
+    version = "3"
 
     def capabilities(self) -> Capabilities:
         return Capabilities(tasks=(StageType.MESH_CLEANUP,), devices=CPU)
@@ -164,7 +165,8 @@ class TextureMatch(Adapter):
     # 2: keeps a painted roughness and metallic map.
     # 3: projects the back and side views the job has, the front last.
     # 4: projects the front from the cut-out at up to `reference_size` px when it has one.
-    version = "4"
+    # 5: check the aligned matte, limit unreliable color transfer and pad projected seams.
+    version = "5"
 
     def capabilities(self) -> Capabilities:
         return Capabilities(tasks=(StageType.TEXTURE_MATCH,), devices=CPU)
@@ -187,7 +189,7 @@ class TextureMatch(Adapter):
         return img_ops.frame(cutout, size)
 
     def run(self, ctx: StageContext) -> list[StageOutput]:
-        mesh = mesh_ops.load(ctx.input(ArtifactKind.MESH_GLB).path)
+        mesh = mesh_ops.load(ctx.input(ArtifactKind.MESH_GLB).path, keep_normals=True)
         material = getattr(mesh.visual, "material", None)
         base = getattr(material, "baseColorTexture", None)
         if base is None:
@@ -228,7 +230,7 @@ class TextureMatch(Adapter):
         if result.iou < float(ctx.params.get("min_iou", 0.8)):
             log.warning(
                 "texture.match %s: the shape covers the reference silhouette at IoU %.2f only; "
-                "matched colors but skipped reprojection",
+                "skipped reprojection",
                 ctx.stage_id,
                 result.iou,
             )
@@ -271,7 +273,8 @@ class Bake(Adapter):
     # 3: MikkTSpace tangents, measured cage, 4 samples per texel, padded gutters, smoother AO.
     # 4: keeps a painted roughness and metallic map in the ORM's G and B.
     # 5: an optional third input, the low-poly, takes its colors from a denser painted mesh.
-    version = "5"
+    # 6: measure the cage from near to far to avoid collecting detail from nearby surfaces.
+    version = "6"
 
     def capabilities(self) -> Capabilities:
         return Capabilities(tasks=(StageType.BAKE,), devices=CPU)
@@ -292,6 +295,10 @@ class Bake(Adapter):
         paint_material = getattr(paint.visual, "material", None) if paint is not None else material
         if paint is not None:
             base = getattr(paint_material, "baseColorTexture", None) or getattr(paint_material, "image", None)
+        elif base is None and bake.has_color(high):
+            # Factors multiply the resampled G/B channels. Using the blank low-poly's
+            # metallic default (zero) would turn even a painted metal into a dielectric.
+            paint_material = getattr(high.visual, "material", None)
         size = int(ctx.params.get("resolution") or (base.size[0] if base is not None else 1024))
         cage = ctx.params.get("cage")
         ctx.progress(1, 3)

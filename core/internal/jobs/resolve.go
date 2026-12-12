@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -250,10 +251,25 @@ func (r *Runner) resolve(ctx context.Context, cfg *config.Loaded, preset *preset
 	}
 	cp := *preset
 	cp.Stages = append([]presets.Stage(nil), preset.Stages...)
+	// When a model already textured the high-poly, the bake becomes the step that
+	// sets the final texture size. Follow the skipped painter through its refinements.
+	resolution := map[string]any{}
 	for i := range cp.Stages {
-		if by, ok := skip[cp.Stages[i].ID]; ok {
-			cp.Stages[i].Off = true
-			picks[i] = Pick{Stage: cp.Stages[i].ID, Use: cp.Stages[i].Use, Skipped: true, By: by}
+		s := &cp.Stages[i]
+		if by, ok := skip[s.ID]; ok {
+			s.Off = true
+			picks[i] = Pick{Stage: s.ID, Use: s.Use, Skipped: true, By: by}
+			if s.Use == "texture" {
+				resolution[s.ID] = s.Params["resolution"]
+			} else if len(s.Inputs) > 0 {
+				resolution[s.ID] = resolution[s.Inputs[0]]
+			}
+		} else if s.Use == "bake" && len(s.Inputs) > 0 && s.Params["resolution"] == nil {
+			if size := resolution[s.Inputs[0]]; size != nil {
+				params := map[string]any{"resolution": size}
+				maps.Copy(params, s.Params)
+				s.Params = params
+			}
 		}
 	}
 	return picks, cp.Active(), nil

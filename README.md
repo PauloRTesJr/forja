@@ -70,10 +70,10 @@ It runs open models on **your own GPU**, on **another computer on your network**
 
 On **Generate**, drop a reference image onto the anvil or choose **Browse images**. Pick an **Asset preset** on the right, review the estimate, then click **Forge 1 asset**. Follow the job in **Queue** and open the finished model in **Library** to inspect the mesh, adjust materials or export it.
 
-The `forja` CLI uses the same local service. To make the robot shown above, use the **Hero character** preset with **Match the reference colors** enabled.
+The `forja` CLI uses the same local service. The **Hero character** preset matches the reference colors by default. Use `--skip match` to keep the painter's output.
 
 ```console
-$ forja generate robot.png --preset hero-character --with match
+$ forja generate robot.png --preset hero-character
   robot      bg                   done in 1.32s
   robot      frame                done in 0.09s
   robot      shape                done in 26.56s

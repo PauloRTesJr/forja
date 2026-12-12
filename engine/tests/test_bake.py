@@ -250,6 +250,19 @@ def test_gutters_are_filled_from_the_islands():
     assert np.array_equal(np.asarray(r.normal)[far], np.asarray(r.normal)[iy[far], ix[far]])
 
 
+def test_nearby_layers_do_not_inflate_the_cage_or_replace_surface_detail():
+    pytest.importorskip("embreex")
+    low = plane(4)
+    # A sloping layer above the intended surface is within the largest probe distance.
+    outer = plane(4)
+    outer.vertices[:, 2] = 0.015 + 0.05 * outer.vertices[:, 0]
+    high = trimesh.util.concatenate([plane(4), outer])
+    result = bake.bake(low, high, 64, ao_samples=0)
+    assert result.cage == pytest.approx(0.003)
+    assert result.hit_ratio > 0.99
+    assert np.abs(decode(result.normal)[..., :2]).max() < 0.01
+
+
 def test_the_cage_follows_the_high_poly_and_misses_try_farther():
     low = m.unwrap(trimesh.creation.icosphere(subdivisions=3))
     high = trimesh.creation.icosphere(subdivisions=5, radius=1.15)  # 4% of the diagonal outside
@@ -399,6 +412,18 @@ def test_bake_stage_takes_colors_from_a_denser_painted_first_input(tmp_path):
     assert orm[..., 1].std() > 10 and orm[..., 2].std() > 10  # the painted map, moved to the new UVs
     [forced] = Bake().run(bake_ctx(tmp_path / "b", painted, high, low, resolution=64))
     assert m.load(forced.path).visual.material.normalTexture.size == (64, 64)
+
+
+def test_baking_a_textured_high_poly_keeps_its_material_factors(tmp_path):
+    from forja_engine.adapters.builtin import Bake
+
+    high, low, _ = painted_sphere()
+    [out] = Bake().run(bake_ctx(tmp_path / "combined", low, high, resolution=128))
+    mat = m.load(out.path).visual.material
+    assert mat.baseColorTexture.size == (128, 128)
+    assert mat.roughnessFactor == pytest.approx(0.7)
+    assert mat.metallicFactor == pytest.approx(0.2)
+    assert np.asarray(mat.metallicRoughnessTexture)[..., 2].std() > 10
 
 
 def test_a_first_input_without_colors_bakes_the_high_polys_colors_as_before(tmp_path):
