@@ -139,7 +139,7 @@ func TestBenchRunsASuiteAndKeepsItsResult(t *testing.T) {
 }
 
 // What a stage measured about its output is kept per stage in the result, summed up, worded in the
-// report and compared with a baseline that has none.
+// report and compared with the next run.
 func TestBenchKeepsWhatStagesMeasuredAboutTheirOutputs(t *testing.T) {
 	ts, s, eng, suite := benchServer(t)
 	eng.metrics = map[string]map[string]float64{"shape": {"match_iou": 0.93, "lod_open_edges": 2}}
@@ -184,8 +184,18 @@ func TestBenchKeepsWhatStagesMeasuredAboutTheirOutputs(t *testing.T) {
 	s.benches().Wait()
 	var cmp bench.Comparison
 	if code := call(t, ts, "POST", "/v1/bench/compare", CompareRequest{Baseline: res.ID, Current: next.ID}, &cmp); code != 200 ||
-		cmp.Regressions != 2 {
+		cmp.Regressions < 2 {
 		t.Fatalf("compare %d: %+v", code, cmp)
+	}
+	// Wall-clock time can also regress on a busy runner. Check the measured changes by name.
+	regressed := map[string]bool{}
+	for _, d := range cmp.Deltas {
+		if d.Stage == "shape" && d.Regression {
+			regressed[d.Metric] = true
+		}
+	}
+	if !regressed["match_iou"] || !regressed["lod_open_edges"] {
+		t.Fatalf("missing shape regressions: %+v", cmp.Deltas)
 	}
 }
 
