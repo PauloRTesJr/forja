@@ -17,7 +17,7 @@ Local painters produce base color only. Roughness and metallic are constants, th
 
 ## Optional stages
 
-Optional stages are switches under the preset on Generate, all off by default. From the CLI, `--with <stage>` turns one on and `--skip <stage>` turns it off.
+On **Generate**, choose an **Asset preset**. Its optional stages appear under **Finishing options** and are off by default. **Draft** has no optional stages. From the CLI, `--with <stage>` turns one on and `--skip <stage>` turns it off.
 
 | Switch | Stage | Presets | What it does |
 |---|---|---|---|

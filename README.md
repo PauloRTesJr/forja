@@ -4,10 +4,10 @@
 
 <p align="center">
   <a href="https://github.com/PauloRTesJr/forja/actions/workflows/ci.yml"><img src="https://github.com/PauloRTesJr/forja/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/PauloRTesJr/forja/releases"><img src="https://img.shields.io/github/v/release/PauloRTesJr/forja?include_prereleases&color=f0934a&label=release" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-b99a5e" alt="Apache-2.0"></a>
+  <a href="https://github.com/PauloRTesJr/forja/releases"><img src="https://img.shields.io/github/v/release/PauloRTesJr/forja?include_prereleases&color=ffad50&label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-cf9850" alt="Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-desktop%20%2B%20CLI-9fb1ba" alt="Windows, macOS and Linux">
-  <img src="https://img.shields.io/badge/cloud-optional-7dbb9c" alt="Cloud optional">
+  <img src="https://img.shields.io/badge/cloud-optional-86d8ad" alt="Cloud optional">
 </p>
 
 <p align="center">
@@ -64,10 +64,13 @@ It runs open models on **your own GPU**, on **another computer on your network**
 ## 🖥️ The app
 
 <p align="center">
-  <img src="docs/media/app.png" alt="The Forja desktop app showing a finished asset in the 3D viewer" width="100%">
+  <img src="docs/media/app.png" alt="Forja’s Generate tab with the anvil drop area on the left and the Mobile prop preset, local models, finishing options and Forge button on the right" width="100%">
+  <br><sub>Generate workspace on <code>main</code> with the Mobile prop preset selected.</sub>
 </p>
 
-The untextured mesh shows up in the viewer as soon as the shape is done, so you can judge it before the paint finishes. Everything the app does, the `forja` command line does too, through the same local service:
+On **Generate**, drop a reference image onto the anvil or choose **Browse images**. Pick an **Asset preset** on the right, review the estimate, then click **Forge 1 asset**. Follow the job in **Queue** and open the finished model in **Library** to inspect the mesh, adjust materials or export it.
+
+The `forja` CLI uses the same local service. To make the robot shown above, use the **Hero character** preset with **Match the reference colors** enabled.
 
 ```console
 $ forja generate robot.png --preset hero-character --with match
@@ -132,7 +135,7 @@ make setup      # Python, Go and Node dependencies
 make desktop    # builds the core and starts the app
 ```
 
-Until the presets' models are installed, the Models screen shows a setup card: it checks what your computer needs, asks you to accept the models' licenses, installs them and runs a test. Then drop an image on Generate. 🎉
+On first launch, choose **Set up models** on **Generate** or open **Models** from the top bar. Follow the hardware checks, review the licenses and install the models. Choose **Run the sample** to test the setup. You can change providers and spending limits in **Settings**.
 
 Prefer a terminal?
 

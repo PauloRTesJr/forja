@@ -22,12 +22,12 @@ Start the app with `make desktop`. For the command line alone, `make core` build
 
 ## Install the models
 
-**In the app:** the Models screen shows a setup card until the presets' models are installed. It works through four steps:
+Choose **Set up models** on **Generate** or open **Models** in the top bar. The setup guide has four steps.
 
-1. **What this computer needs**: GPU driver, CUDA toolkit, C++ tools, uv and free disk. A failed check has a fix button or the steps to follow. The toolkit and compiler are only used during installs.
-2. **Licenses**: models with custom, restricted or non-commercial licenses ask you to accept them once. See [models and licenses](models.md).
-3. **Install**: builds each model family's Python environment, downloads the pinned code and weights, verifies them, and tests the model on your GPU.
-4. **Test run**: generates an asset from a sample image.
+1. Check the GPU driver, CUDA toolkit, C++ tools, uv and free disk space. Follow any suggested fixes. The toolkit and compiler are only used during installs.
+2. Review the [model licenses](models.md). Some models require you to accept their terms before installation.
+3. Install the models. Forja builds each model family's Python environment, downloads and verifies the code and weights, and tests the model on your GPU.
+4. Choose **Run the sample** to generate an asset from the bundled image, or **Skip** to use your own.
 
 Models the computer cannot run are not offered; the card says which stages need another computer or a hub.
 
@@ -44,7 +44,10 @@ Installs resume where they stopped if interrupted: run the same command again.
 
 Pick an image of one subject: a prop, a character or a building, on a plain background or already cut out. The image carries the art style; Forja keeps it.
 
-**In the app:** drop or paste the image on Generate, pick a preset, and press Generate. The Queue shows each stage as it runs, and the untextured shape appears as soon as it exists. The finished asset lands in the Library.
+1. Open **Generate**. Drop a PNG, JPEG or WebP onto the anvil, paste an image or choose **Browse images**.
+2. Under **Asset preset**, choose **Mobile prop** for a textured prop or **Draft** for a quick, untextured shape. Textured presets also offer [finishing options](presets.md#optional-stages).
+3. Review the models and estimate, then click **Forge 1 asset** or press **Ctrl+Enter** (**⌘+Enter** on macOS).
+4. Follow the stages in **Queue**. When the job finishes, click **Open** to inspect the model in the 3D viewer. You can reopen it from **Library** and [export it](library.md#export-to-other-formats).
 
 **From a terminal:**
 

@@ -41,11 +41,11 @@ Forja looks for Blender on your `PATH` and where its installers put it. Set it w
 
 ## Drag assets out
 
-Library cards, with the rest of a selection, and **Drag out** on an asset's page drag out as GLB files: into a running Blender 4.2 or newer (which imports a dropped glTF), into Unity's Project window, or into a folder. The core writes a named copy to a temporary folder, kept for a day, before the drag begins. For an FBX, export it first.
+Drag a card or a selection from **Library**, or use **Drag to app** on an open asset. Drop the GLB files into Blender 4.2 or newer, Unity's Project window or a folder. Forja keeps the temporary copies for a day. For FBX, export the files first.
 
 ## Export into a project
 
-Run a job inside a project, a folder with a `forja.toml` such as the root of a game project, and the core copies each finished asset into the project's export folder: `<project>/Assets/Generated/<name>/<name>.glb` by default, with a `<name>.forja.json` that records the job, preset, input and each stage's model and license. Change the folder with `project.export_dir` (Settings, "Export folder inside a Unity project"); it must stay inside the project.
+When you run a job in a folder containing `forja.toml`, Forja also copies the asset to `<project>/Assets/Generated/<name>/<name>.glb` by default. A matching `<name>.forja.json` records the job, input, preset, models and licenses. To choose another folder inside the project, go to **Settings** → **Defaults** → **Export folder in a project** or set `project.export_dir`.
 
 ```toml
 # forja.toml at the project's root
