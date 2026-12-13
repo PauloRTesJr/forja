@@ -1,6 +1,6 @@
 [project]
 name = "forja-unirig"
-version = "0.4.0"
+version = "0.4.1"
 description = "Forja adapter for the unirig model family"
 license = "Apache-2.0"
 requires-python = ">=3.11"

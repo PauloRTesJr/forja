@@ -3,6 +3,15 @@
 Every change to Forja, newest first, generated from the commit history (`make changelog`).
 App, core and engine share one version.
 
+## 0.4.1 (2026-12-13)
+
+### Fixes
+
+- engine: recover reference detail on borderline silhouette fits
+- engine: recognize grounded side views in reference grids and strips
+- desktop: fit Generate controls to available workspace height
+- desktop: size presets to keep Forge visible below queued jobs
+
 ## 0.4.0 (2026-12-12)
 
 ### Features
