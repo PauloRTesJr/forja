@@ -30,6 +30,7 @@ from numpy.typing import NDArray
 from PIL import Image
 from scipy import ndimage, signal
 from scipy.cluster.vq import kmeans2
+from scipy.spatial import cKDTree
 
 from forja_engine.ops import bake
 from forja_engine.ops import mesh as mesh_ops
@@ -493,6 +494,118 @@ def _scale(size: int) -> float:
     return max(1.0, size / _TUNED_AT)
 
 
+_FRONT_IOU = 0.80
+_SIDE_IOU = 0.75
+_RECOVERY_IOU = 0.70
+
+
+def _outline_flow(target: F64, source: F64) -> F64:
+    """Small, smooth shifts from the rendered outline to the reference, in (y, x) order."""
+    coords = np.indices(target.shape, dtype=float)
+    delta = np.zeros_like(coords)
+    # A broad edge first catches displaced limbs. Narrow edges then locate their tips.
+    for sigma, smooth in ((3.0, 5), (1.5, 3), (0.75, 2)):
+        goal = ndimage.gaussian_filter(target, sigma)
+        blurred = ndimage.gaussian_filter(source, sigma)
+        for _ in range(4):
+            moved = ndimage.map_coordinates(blurred, coords + delta, order=1)
+            error = goal - moved
+            grad = np.array(np.gradient(moved))
+            step = grad * error / ((grad**2).sum(axis=0) + (error / sigma) ** 2 + 0.002)
+            delta += 2 * ndimage.gaussian_filter(step, (0, smooth, smooth))
+            delta = ndimage.gaussian_filter(delta, (0, 0.85, 0.85))
+    return delta
+
+
+def _accents(rgb: F64, mask: F64) -> NDArray[np.int64]:
+    """Isolated color peaks relative to their surroundings, independent of lighting."""
+    local = ndimage.gaussian_filter(rgb, (3.5, 3.5, 0))
+    local /= np.maximum(0.01, ndimage.gaussian_filter(mask, 3.5))[..., None]
+    diff = rgb - local * mask[..., None]
+    chroma = diff - diff.mean(-1, keepdims=True)
+    strength = ndimage.gaussian_filter(np.maximum(chroma - 0.065, 0), (0.5, 0.5, 0))
+    peak = ndimage.maximum_filter(strength, (7, 7, 1))
+    return np.argwhere((strength == peak) & (strength > 0.045) & (mask[..., None] > 0.9))
+
+
+def _anchor_accents(delta: F64, painted: NDArray[np.int64], reference: NDArray[np.int64]) -> None:
+    # An eye can sit well inside a matching outline. Anchor it only if the same color
+    # stands out in both pictures and there is no competing peak in either direction.
+    offsets = np.zeros_like(delta)
+    weights = np.zeros(delta.shape[1:])
+    for channel in range(3):
+        a = painted[painted[:, 2] == channel, :2]
+        b = reference[reference[:, 2] == channel, :2]
+        if not len(a) or not len(b):
+            continue
+        predicted = a + delta[:, a[:, 0], a[:, 1]].T
+        dist, ids = cKDTree(b).query(predicted, k=2)
+        reverse, _ = cKDTree(predicted).query(b, k=2)
+        keep = (dist[:, 0] <= 7) & (dist[:, 1] > 8) & (reverse[ids[:, 0], 1] > 8)
+        y, x = a[keep].T
+        offsets[:, y, x] += (b[ids[keep, 0]] - predicted[keep]).T
+        weights[y, x] += 1
+    if weights.any():
+        sigma = 5.25
+        norm = ndimage.gaussian_filter(weights, sigma)
+        delta += ndimage.gaussian_filter(offsets, (0, sigma, sigma)) / np.maximum(
+            norm, 1 / (2 * math.pi * sigma**2)
+        )
+
+
+def _recover(
+    hit: NDArray[np.bool_], alpha: NDArray[np.bool_], painted: F64, rgb: F64, required: float
+) -> F64 | None:
+    """Try a bounded registration on a borderline fit. Return (dx, dy, confidence)
+    at working resolution, or reject the view if the usual overlap is still out of reach.
+    """
+    work = 256
+
+    def shrink(channel: F64) -> F64:
+        img = Image.fromarray(channel.astype(np.float32))
+        return np.asarray(img.resize((work, work), Image.Resampling.BOX), dtype=float)
+
+    def small_rgb(image: F64, mask: NDArray[np.bool_]) -> F64:
+        return np.stack([shrink(c * mask) for c in image.transpose(2, 0, 1)], -1)
+
+    target = shrink(hit.astype(float))
+    source = shrink(alpha.astype(float))
+    paint = small_rgb(painted, hit)
+    ref = small_rgb(rgb, alpha)
+    delta = _outline_flow(target, source)
+    _anchor_accents(delta, _accents(paint, target), _accents(ref, source))
+    delta *= np.minimum(1, (work * 0.025) / np.maximum(1e-8, np.linalg.norm(delta, axis=0)))
+    coords = np.indices(target.shape) + delta
+    moved = ndimage.map_coordinates(source, coords, order=1)
+    if _iou(target > 0.5, moved > 0.5) < required:
+        return None
+
+    # A good global match can hide a missing limb. Require support in the original
+    # neighbourhood as well as after alignment, so a nearby part cannot take its place.
+    def overlap(other: F64) -> F64:
+        intersection = ndimage.uniform_filter(np.minimum(target, other), 41)
+        union = ndimage.uniform_filter(np.maximum(target, other), 41)
+        return intersection / np.maximum(union, 1e-6)
+
+    # Where the outlines disagree, avoid painting a different material across the
+    # boundary. Compare broad color regions so fine markings can still be restored.
+    def tint(colors: F64, mask: F64) -> F64:
+        mean = ndimage.gaussian_filter(colors, (3, 3, 0))
+        mean /= np.maximum(0.01, ndimage.gaussian_filter(mask, 3))[..., None]
+        return mean - mean.mean(axis=-1, keepdims=True)
+
+    aligned = np.stack(
+        [ndimage.map_coordinates(c, coords, order=1) for c in tint(ref, source).transpose(2, 0, 1)], -1
+    )
+    change = np.linalg.norm(tint(paint, target) - aligned, axis=-1)
+    prior = overlap(source)
+    support = overlap(moved)
+    trust = _smoothstep(0.53, 0.76, prior) * _smoothstep(0.65, 0.9, support)
+    conflict = _smoothstep(0.07, 0.14, change)
+    trust *= 1 - ndimage.maximum_filter(conflict, 9) * (1 - _smoothstep(0.72, 0.85, prior))
+    return np.stack([delta[1], delta[0], trust], -1)
+
+
 def _project(
     out: F64,
     mesh: trimesh.Trimesh,
@@ -507,6 +620,7 @@ def _project(
     facing: tuple[float, float],
     feather: float,
     align: bool,
+    recover_to: float | None = None,
 ) -> float:
     """Blend one reference into the texture `out`, in place, on the texels that face its camera
     and are visible from it. `geom` is the mesh turned into the view and its z-buffer (vertices,
@@ -515,15 +629,29 @@ def _project(
     size = rgb.shape[0]
     rot = view.rotation()
     hit = tri_id >= 0
-    hy, hx = np.nonzero(hit)
-    seen = np.zeros((size, size))
-    seen[hy, hx] = _tex_at(uv, f, tri_id[hy, hx], bary[hy, hx].astype(np.float64), out) @ _LUMA
+    motion = recovery = None
     if align and size > 48:
-        block = 2 * round(24 * _scale(size))
-        radius = round(16 * _scale(size))
-        motion = flow(_fill(seen, hit), rgb @ _LUMA, hit & alpha, block, block // 2, radius)
-    else:
-        motion = None
+        colors = _tex_at(uv, f, tri_id[hit], bary[hit].astype(np.float64), out)
+        if recover_to is not None:
+            painted = np.zeros_like(rgb)
+            painted[hit] = colors
+            recovery = _recover(hit, alpha, painted, rgb, recover_to)
+            del painted
+            if recovery is None:
+                return 0.0
+            # Local confidence already softens mismatched edges. Keep narrow features
+            # such as fingers and horns from being feathered away a second time.
+            feather *= 0.5
+            facing = (facing[0] * 0.75, facing[1] * 0.87)
+        else:
+            seen = np.zeros((size, size))
+            seen[hit] = colors @ _LUMA
+            block = 2 * round(24 * _scale(size))
+            radius = round(16 * _scale(size))
+            motion = flow(_fill(seen, hit), rgb @ _LUMA, hit & alpha, block, block // 2, radius)
+        del colors
+    elif recover_to is not None:
+        return 0.0
     tid, tb = raster
     ty, tx = np.nonzero(tid >= 0)
     corners = f[tid[ty, tx]]
@@ -541,18 +669,28 @@ def _project(
     front = (mesh.face_normals @ rot[2])[tid[ty, tx]] > 0
     visible = (pos[:, 2] >= near[iy, ix] - tol) & hit[iy, ix] & front
     edge = ndimage.distance_transform_edt(alpha)
-    amount = reproject * _smoothstep(*facing, nrm[:, 2]) * visible * alpha[iy, ix]
+    amount = reproject * _smoothstep(*facing, nrm[:, 2]) * visible
+    if recovery is None:
+        amount *= alpha[iy, ix]
     keep = np.flatnonzero(amount > 0)
     source = px[keep]
-    if motion is not None:
+    if recovery is not None:
+        scale = len(recovery) / size
+        adjustment = _sample(recovery, source * scale)
+        source += adjustment[:, :2] / scale
+        amount[keep] *= adjustment[:, 2]
+    elif motion is not None:
         source += _sample(motion, source)
     # Alignment can push a valid surface sample into transparent background. Require
-    # the whole bilinear footprint to be inside the matte, then feather at both edges.
+    # the whole bilinear footprint to be inside the matte. Only the registered
+    # silhouette can support points outside the original outline.
     distance = _sample(edge[..., None], source)[:, 0]
     inside = (source >= 0.5).all(1) & (source <= size - 0.5).all(1)
-    valid = inside & (distance >= math.sqrt(2))
+    valid = inside & (distance >= math.sqrt(2)) & (amount[keep] > 0)
     keep = keep[valid]
-    clearance = np.minimum(distance[valid], edge[iy[keep], ix[keep]])
+    clearance = distance[valid]
+    if recovery is None:
+        clearance = np.minimum(clearance, edge[iy[keep], ix[keep]])
     blend = amount[keep] * np.minimum(1, clearance / max(feather * size, 1.0))
     ref_at = _sample(rgb, source[valid])
     y, x = ty[keep], tx[keep]
@@ -696,25 +834,25 @@ def match(
     reproject: float = 1.0,
     facing: tuple[float, float] = (0.35, 0.75),
     feather: float = 0.015,
-    min_iou: float = 0.8,
+    min_iou: float | None = None,
     samples: int = 200_000,
     clusters: int = 8,
     align: bool = True,
     yaw: float = 0.0,
     seed: int = 0,
     sides: dict[str, Image.Image] | None = None,
-    min_side_iou: float = 0.75,
+    min_side_iou: float | None = None,
     reference_hi: Image.Image | None = None,
 ) -> MatchResult:
     """`color` and `lightness` weight the chroma and lightness parts of the color transfer;
     `reproject` weights the reference on texels that face the fitted camera, and `align` lets
     it bend a few pixels onto the surface it belongs to. `yaw` is where the camera search
-    starts, for shapes generated facing away from +Z. Below `min_iou` the fit is not trusted:
-    the reference would land on the wrong surface, so only the color transfer runs.
+    starts, for shapes generated facing away from +Z. A borderline fit gets one bounded
+    alignment attempt by default. Explicit IoU limits always apply to the original fit.
 
     `sides` are the other views of the subject (`left`, `back`, `right`), framed like the
     reference. Each is fitted around the front's camera and projected like the front, which
-    goes last. Colors are learned from the front alone. They pass at `min_side_iou`, a little
+    goes last. Colors are learned from the front alone. Their usual threshold is a little
     below the front's bar: the shape model saw only the front, so its back and sides are a
     guess that fits their drawings less tightly, and the alignment absorbs the difference.
 
@@ -747,7 +885,9 @@ def match(
 
     # A poor silhouette makes pixel correspondences unreliable even for chroma.
     confidence = float(np.clip((iou - 0.5) / 0.3, 0, 1))
-    if confidence == 0 and iou < min_iou:
+    front_limit = min_iou if min_iou is not None else (_RECOVERY_IOU if align else _FRONT_IOU)
+    side_limit = min_side_iou if min_side_iou is not None else (_RECOVERY_IOU if align else _SIDE_IOU)
+    if confidence == 0 and iou < front_limit:
         return MatchResult(
             texture=texture.convert("RGB"), view=view, iou=iou, shift_lab=(0.0, 0.0, 0.0), reprojected=0.0
         )
@@ -773,38 +913,43 @@ def match(
 
     reprojected = 0.0
     done: dict[str, tuple[float, float, bool]] = {}
-    if reproject > 0 and iou >= min_iou:
+    if reproject > 0 and iou >= front_limit:
         raster = bake.raster_uv(uv, f, tex.shape[0])
+        front_retry = _FRONT_IOU if min_iou is None and iou < _FRONT_IOU else None
 
         def project(
             at: View,
             seen: tuple[F64, NDArray[np.int64], NDArray[np.float32], F64],
             rgb: F64,
             mask: NDArray[np.bool_],
+            retry: float | None,
         ) -> float:
-            return _project(out, mesh, uv, f, raster, at, seen, rgb, mask, reproject, facing, feather, align)
+            return _project(
+                out, mesh, uv, f, raster, at, seen, rgb, mask, reproject, facing, feather, align, retry
+            )
 
         # Sides first, the front last: where two references see a texel the front wins, and the
         # others fill what the front cannot see.
         for side in _fit_sides(
-            sides or {}, np.asarray(points, dtype=np.float64), normals, luma, view, min_side_iou
+            sides or {}, np.asarray(points, dtype=np.float64), normals, luma, view, side_limit
         ):
             if side.view is None:
                 done[side.name] = (side.iou, 0.0, True)
                 continue
             sv = np.asarray(mesh.vertices, dtype=np.float64) @ side.view.rotation().T
             ids = zbuffer(sv, f, side.view.proj, side.rgb.shape[0])
-            share = project(side.view, (sv, *ids), side.rgb, side.alpha)
+            retry = _SIDE_IOU if min_side_iou is None and side.iou < _SIDE_IOU else None
+            share = project(side.view, (sv, *ids), side.rgb, side.alpha, retry)
             done[side.name] = (side.iou, share, side.as_labelled)
         hi = _same_picture(reference_hi, alpha)
         if hi is None:
-            reprojected = project(view, (v, tri_id, bary, depth), ref_rgb, alpha)
+            reprojected = project(view, (v, tri_id, bary, depth), ref_rgb, alpha, front_retry)
         else:
             hi_rgb, hi_alpha = hi
             hi_size = hi_rgb.shape[0]
             hi_view = View(view.yaw, view.pitch, view.proj.resized(hi_size / size))
             hi_ids = zbuffer(v, f, hi_view.proj, hi_size)
-            reprojected = project(hi_view, (v, *hi_ids), hi_rgb, hi_alpha)
+            reprojected = project(hi_view, (v, *hi_ids), hi_rgb, hi_alpha, front_retry)
 
         # Filtering across a UV seam must see the newly projected colors on both sides.
         if reprojected or any(share for _, share, _ in done.values()):

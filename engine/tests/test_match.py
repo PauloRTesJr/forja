@@ -113,6 +113,46 @@ def test_projection_extends_the_new_color_across_uv_gutters():
     assert np.array_equal(rgb[64, 31], rgb[64, 32])
 
 
+def test_borderline_fit_recovers_detail_without_copying_the_background():
+    # A slotted reference against a mesher that filled the narrow openings.
+    pixels = np.asarray(reference(checker(200, 10))).copy()
+    for x in range(45, 220, 30):
+        pixels[28:228, x : x + 7] = [255, 0, 255, 0]
+    ref = Image.fromarray(pixels)
+    tex = Image.new("RGB", (128, 128), (128, 128, 128))
+    result = match.match(plane(), tex, ref, seed=42, color=0)
+    assert 0.7 <= result.iou < 0.8
+    assert result.reprojected > 0.5
+    rgb = np.asarray(result.texture)
+    assert rgb.std() > 35 and np.ptp(rgb, axis=-1).max() == 0
+    for options in ({"min_iou": 0.8}, {"align": False}):
+        strict = match.match(plane(), tex, ref, seed=42, color=0, **options)
+        assert strict.iou == result.iou and strict.reprojected == 0
+        assert strict.texture.tobytes() == tex.tobytes()
+
+
+def test_registration_keeps_matching_accents_together_and_ignores_ambiguous_ones():
+    paint = np.full((256, 256, 3), 0.25)
+    ref = paint.copy()
+    paint[91:94, 91:94] = paint[91:94, 161:164] = [1, 0, 0]
+    ref[86:89, 91:94] = ref[86:89, 161:164] = ref[96:99, 161:164] = [1, 0, 0]
+    full = np.ones((256, 256), dtype=bool)
+    field = match._recover(full, full, paint, ref, 0.8)
+    assert field is not None
+    assert np.allclose(field[92, 92, :2], [0, -5], atol=0.5)
+    assert np.allclose(field[92, 162, :2], 0)
+    assert np.max(np.linalg.norm(field[..., :2], axis=-1)) <= 256 * 0.025 + 1e-6
+
+
+def test_registration_rejects_a_large_missing_part():
+    mask = np.ones((256, 256), dtype=bool)
+    cut = mask.copy()
+    cut[64:192, 64:192] = False
+    gray = np.full((256, 256, 3), 0.5)
+    assert match._iou(mask, cut) == 0.75
+    assert match._recover(mask, cut, gray, gray, 0.8) is None
+
+
 def test_a_very_poor_fit_leaves_the_painters_colors_alone():
     bar = reference(checker(200, 8)[:, :40], at=(108, 28))  # a thin bar, nothing like a square
     r = match.match(plane(), gradient(128), bar)
@@ -253,6 +293,20 @@ def test_side_views_pull_the_back_and_sides_toward_their_references(scene):
     assert np.abs(front_view - alone).max(-1)[inner].max() <= 1
 
 
+def test_borderline_back_view_respects_an_explicit_side_limit(scene):
+    s, _ = scene
+    pixels = np.asarray(s.refs["back"]).copy()
+    for x in range(70, 192, 21):
+        pixels[:, x : x + 6, 3] = 0
+    sides = {"back": Image.fromarray(pixels)}
+    recovered = match.match(s.box, s.painted, s.refs["front"], sides=sides)
+    strict = match.match(s.box, s.painted, s.refs["front"], sides=sides, min_side_iou=0.75)
+    iou, share, _ = recovered.sides["back"]
+    assert 0.70 <= iou < 0.75 and share > 0.05
+    assert strict.sides["back"] == (iou, 0.0, True)
+    assert s.error(recovered, "back") < s.error(strict, "back")
+
+
 def test_swapped_side_labels_are_used_the_way_the_views_fit(scene):
     s, runs = scene
     for view in ("back", "left", "right"):
@@ -288,7 +342,7 @@ def test_stage_projects_the_side_views_it_is_given(tmp_path, scene, caplog):
         result = TextureMatch().run(ctx)[0].path
     assert caplog.text.count("view fits at IoU") == 3 and "projected onto" in caplog.text
     got = m.load(result).visual.material.baseColorTexture
-    assert got is not None and TextureMatch.version == "5"
+    assert got is not None and TextureMatch.version == "6"
     shown = match.MatchResult(got, runs["sides"].view, 1.0, (0, 0, 0), 0.0)
     assert s.error(shown, "back") < 0.5 * s.error(runs["front"], "back")
 

@@ -166,7 +166,8 @@ class TextureMatch(Adapter):
     # 3: projects the back and side views the job has, the front last.
     # 4: projects the front from the cut-out at up to `reference_size` px when it has one.
     # 5: check the aligned matte, limit unreliable color transfer and pad projected seams.
-    version = "5"
+    # 6: recover locally consistent detail from borderline camera fits.
+    version = "6"
 
     def capabilities(self) -> Capabilities:
         return Capabilities(tasks=(StageType.TEXTURE_MATCH,), devices=CPU)
@@ -209,8 +210,8 @@ class TextureMatch(Adapter):
             color=float(ctx.params.get("color", 1.0)),
             lightness=float(ctx.params.get("lightness", 0.0)),
             reproject=float(ctx.params.get("reproject", 1.0)),
-            min_iou=float(ctx.params.get("min_iou", 0.8)),
-            min_side_iou=float(ctx.params.get("min_side_iou", 0.75)),
+            min_iou=float(ctx.params["min_iou"]) if "min_iou" in ctx.params else None,
+            min_side_iou=float(ctx.params["min_side_iou"]) if "min_side_iou" in ctx.params else None,
             align=bool(ctx.params.get("align", True)),
             yaw=float(ctx.params.get("yaw_degrees", 0.0)),
             seed=ctx.seed,
@@ -227,10 +228,9 @@ class TextureMatch(Adapter):
                 f"projected onto {share:.0%} of the texture" if share > 0 else "not projected",
                 "" if as_labelled else " (used opposite to its label)",
             )
-        if result.iou < float(ctx.params.get("min_iou", 0.8)):
+        if not result.reprojected and float(ctx.params.get("reproject", 1.0)) > 0:
             log.warning(
-                "texture.match %s: the shape covers the reference silhouette at IoU %.2f only; "
-                "skipped reprojection",
+                "texture.match %s: no front detail projected (silhouette IoU %.2f)",
                 ctx.stage_id,
                 result.iou,
             )

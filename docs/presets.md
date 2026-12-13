@@ -19,7 +19,9 @@ Local painters produce base color only. Roughness and metallic are constants, th
 
 On **Generate**, choose an **Asset preset**. Its optional stages appear under **Finishing options**. **Hero character** enables **Match the reference colors** by default. The other switches start off. Generate remembers your choices per preset. **Draft** has no optional stages. From the CLI, `--with <stage>` turns one on and `--skip <stage>` turns it off.
 
-Matching adds CPU time, especially with multiple views. The front must reach 80% silhouette overlap before projection. Each additional view needs 75%. Color correction fades as the front fit drops from 80% to 50%. At 50% or less the painter's colors stay unchanged. To keep the painter's lighting or avoid projecting shadows from a photograph, turn matching off.
+Matching adds CPU time, especially with multiple views. The front needs 80% silhouette overlap and each additional view needs 75%. A near miss with at least 70% overlap gets one more attempt. Forja aligns the outlines and isolated color details, then checks the overlap again. It keeps the painter's texture where the two views still disagree. The reported fit is the original camera fit. An explicit `min_iou` or `min_side_iou` applies to the original fit for that view group and disables its retry. Turning off `align` disables both retries.
+
+Color correction fades as the front fit drops from 80% to 50%. At 50% or less the painter's colors stay unchanged. To keep the painter's lighting or avoid projecting shadows from a photograph, turn matching off. Matching changes surface color only. A shape model that reads just the front can still miss details that are visible only from the side or back.
 
 | Switch | Stage | Presets | What it does |
 |---|---|---|---|
