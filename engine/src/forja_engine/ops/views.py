@@ -35,6 +35,7 @@ GRID_VIEWS = (("front", "back"), ("left", "right"))
 WORK_SIDE = 768  # detection runs on the mask scaled down to this; boxes are scaled back up
 MIN_AREA = 0.002  # of the image: captions, sparks and specks are smaller
 CUT = 0.5  # a part whose box edge is this solid was cut by a frame: a close-up, not a figure
+BASE_CUT = 0.8  # a tail or broad feet can fill much of the bottom edge of a full-length view
 GROUND = 0.05  # of the image height: figures whose feet are this close stand in one row
 SIMILAR_HEIGHT = 0.8
 COPIES = 0.85  # silhouettes this alike are copies of one object, not turns of one subject
@@ -46,7 +47,8 @@ class _Part:
     label: int
     box: Box  # work-scale pixels
     area: int
-    cut: float
+    cut: float  # top and sides
+    base: float
     silhouette: NDArray[np.bool_]
     view: str = ""
 
@@ -56,7 +58,11 @@ class _Part:
 
     @property
     def figure(self) -> bool:
-        return self.cut < CUT
+        return max(self.cut, self.base) < CUT
+
+    @property
+    def grounded(self) -> bool:
+        return self.cut < CUT and CUT <= self.base < BASE_CUT
 
 
 def _work_mask(cutout: Image.Image) -> tuple[NDArray[np.bool_], float]:
@@ -82,15 +88,16 @@ def _labels(mask: NDArray[np.bool_]) -> tuple[NDArray[np.int32], int]:
     return labels.astype(np.int32), int(n)
 
 
-def _edge_solidity(m: NDArray[np.bool_]) -> float:
+def _edge_solidity(m: NDArray[np.bool_]) -> tuple[float, float]:
     """How much of the part's own box edge is solid, a few pixels in (the mask is soft at a frame).
 
     A free-standing figure touches its box only at extremities (feet, fingertips); a close-up is
     cut by its frame, so one edge is solid almost end to end.
     """
     dy, dx = max(2, m.shape[0] // 50), max(2, m.shape[1] // 50)
-    bands = (m[:dy], m[-dy:], m[:, :dx].T, m[:, -dx:].T)
-    return max(float(line.mean()) for band in bands for line in band)
+    bands = (m[:dy], m[:, :dx].T, m[:, -dx:].T)
+    cut = max(float(line.mean()) for band in bands for line in band)
+    return cut, max(float(line.mean()) for line in m[-dy:])
 
 
 def _silhouette(m: NDArray[np.bool_], side: int = 64) -> NDArray[np.bool_]:
@@ -119,7 +126,8 @@ def _parts(mask: NDArray[np.bool_]) -> list[_Part]:
         if area < MIN_AREA * mask.size:
             continue
         box = (sl[1].start, sl[0].start, sl[1].stop, sl[0].stop)
-        parts.append(_Part(i, box, area, _edge_solidity(m), _silhouette(m)))
+        cut, base = _edge_solidity(m)
+        parts.append(_Part(i, box, area, cut, base, _silhouette(m)))
     return parts
 
 
@@ -145,6 +153,11 @@ def _copies(row: list[_Part]) -> bool:
     return True
 
 
+def _similar_height(parts: list[_Part]) -> bool:
+    heights = [p.height for p in parts]
+    return min(heights) / max(heights) >= SIMILAR_HEIGHT
+
+
 def _grid(rows: list[list[_Part]]) -> list[list[_Part]] | None:
     """Two rows of two figures of similar height, each above the other, or None.
 
@@ -155,11 +168,12 @@ def _grid(rows: list[list[_Part]]) -> list[list[_Part]] | None:
         if len(top) != 2 or len(bottom) != 2:
             continue
         four = top + bottom
-        heights = [p.height for p in four]
+        if sum(p.figure for p in four) < 2:
+            continue
         stacked = all(
             t.box[0] <= (b.box[0] + b.box[2]) / 2 <= t.box[2] for t, b in zip(top, bottom, strict=True)
         )
-        if stacked and min(heights) / max(heights) >= SIMILAR_HEIGHT and not _copies(four):
+        if stacked and _similar_height(four) and not _copies(four):
             return [top, bottom]
     return None
 
@@ -168,17 +182,23 @@ def _label_views(parts: list[_Part], height: int) -> bool:
     """Proposes a view for each part of a sheet; returns whether the image is one."""
     figures = [p for p in parts if p.figure]
     rows = _rows(figures, height)
-    if not rows:
+    if len(figures) < 2:
         return False
-    grid = _grid(rows)
+    # Two uncut figures anchor the layout. Check the whole grid before rejecting a mirrored
+    # front/back pair as copies, even if both profiles have a broad base.
+    grounded = [p for p in parts if p.grounded]
+    candidates = _rows(figures + grounded, height) if grounded else []
+    grid = _grid(rows) or _grid(candidates)
     if grid:
         for row, grid_names in zip(grid, GRID_VIEWS, strict=True):
             for p, name in zip(row, grid_names, strict=True):
                 p.view = name
         return True
+    rows.extend(
+        r for r in candidates if len(r) in ROW_VIEWS and sum(p.figure for p in r) >= 2 and _similar_height(r)
+    )
     row = max(rows, key=lambda r: (len(r), sum(p.area for p in r)))
-    heights = [p.height for p in row]
-    if len(row) < 2 or min(heights) / max(heights) < SIMILAR_HEIGHT or _copies(row):
+    if len(row) < 2 or not _similar_height(row) or _copies(row):
         return False
     names = ROW_VIEWS.get(len(row), ("front",))
     for p, name in zip(row, names, strict=False):
@@ -223,7 +243,7 @@ def detect(cutout: Image.Image) -> dict[str, Any]:
         "parts": [
             {
                 "box": _full_box(p.box, scale, cutout.size),
-                "kind": "figure" if p.figure else "detail",
+                "kind": "figure" if p.figure or p.view else "detail",
                 "view": p.view if sheet else "",
             }
             for p in ordered

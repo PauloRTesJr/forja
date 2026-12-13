@@ -109,6 +109,59 @@ def test_a_grid_of_four_views_gets_front_and_back_over_the_sides():
     assert [p["view"] for p in found["parts"]] == ["front", "back", "left", "right"]
 
 
+@pytest.mark.parametrize("width", [106, 240])
+def test_grid_with_broad_feet_or_tails_resting_on_the_floor(width):
+    # The top two outlines are mirror copies. Discarding the profiles loses the entire sheet.
+    grid = [
+        ((40, 5, 344, 264), "front"),
+        ((424, 5, 728, 268), "back"),
+        ((356 - width, 285, 356, 554), "side"),
+        ((412, 285, 412 + width, 554), "right"),
+    ]
+    _, cutout = images((768, 576), grid)
+    draw = ImageDraw.Draw(cutout)
+    for x in (356 - width, 412):
+        draw.rectangle((x + width // 6, 549, x + 5 * width // 6, 554), fill=(*SKIN, 255))
+    found = views.detect(cutout)
+    assert found["sheet"]
+    assert [p["view"] for p in found["parts"]] == ["front", "back", "left", "right"]
+    assert all(p["kind"] == "figure" for p in found["parts"])
+
+
+def test_grounded_profile_in_a_strip_keeps_the_back_in_its_slot():
+    _, cutout = images(
+        (720, 320),
+        [((10, 10, 230, 310), "front"), ((250, 10, 470, 310), "side"), ((490, 10, 710, 310), "back")],
+    )
+    ImageDraw.Draw(cutout).rectangle((300, 305, 460, 310), fill=(*SKIN, 255))
+    assert [p["view"] for p in views.detect(cutout)["parts"]] == ["front", "left", "back"]
+
+
+@pytest.mark.parametrize("edge", ["top", "side", "flat cut", "unsupported"])
+def test_alignment_alone_does_not_turn_closeups_into_profiles(edge):
+    shapes = [
+        ((20, 10, 300, 290), "front"),
+        ((340, 10, 620, 290), "back"),
+        ((20, 330, 300, 610), "side"),
+        ((340, 330, 620, 610), "right"),
+    ]
+    _, cutout = images((640, 640), shapes)
+    draw = ImageDraw.Draw(cutout)
+    for (x, y, r, b), _kind in shapes:
+        if y < 300 and edge != "unsupported":
+            continue
+        band = {
+            "top": (x + 40, y, r - 40, y + 5),
+            "side": (x + 80, y + 40, r, b - 40),
+            "flat cut": (x, b - 5, r, b),
+            "unsupported": (x + 40, b - 5, r - 40, b),
+        }[edge]
+        draw.rectangle(band, fill=(*SKIN, 255))
+    found = views.detect(cutout)
+    assert not found["sheet"]
+    assert all(p["kind"] == "detail" for p in found["parts"][-2:])
+
+
 def test_boxes_are_in_full_resolution_pixels():
     big = [((x0 * 3, y0 * 3, x1 * 3, y1 * 3), kind) for (x0, y0, x1, y1), kind in SHEET]
     _, cutout = images((1214 * 3, 1295 * 3), big)
