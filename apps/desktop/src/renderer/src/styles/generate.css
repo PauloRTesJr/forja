@@ -585,7 +585,7 @@ kbd {
   color: var(--warn);
 }
 .preset-art {
-  width: clamp(40px, 6.4vh, 68px);
+  width: clamp(40px, 8cqh, 68px);
   aspect-ratio: 1;
   background: url('../artwork/presets.webp') 0 0 / 200% 200%;
   transition: transform var(--dur-2) var(--ease-out);
@@ -831,7 +831,7 @@ kbd {
   .composer-note, .estimate { font-size: 13px; line-height: 19px; }
 }
 /* Keep the longer finishing plans beside the reference at the default height. */
-@container workspace (705px <= height < 800px) {
+@container workspace (725px <= height < 800px) {
   .workspace-settings:has(.option:nth-child(4)) {
     gap: 12px;
     padding-block: 18px;
@@ -840,7 +840,7 @@ kbd {
   .composer:has(.option:nth-child(4)) .composer-block { gap: 6px; }
   .opt-list:has(.option:nth-child(4)) :is(.opt, .opt-line) { min-height: 30px; }
 }
-@container workspace (height < 705px) {
+@container workspace (height < 725px) {
   .workspace-settings { padding: 14px 18px; gap: 12px; }
   .composer { gap: 12px; }
   .composer-block { gap: 6px; }
