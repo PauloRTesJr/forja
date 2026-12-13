@@ -2,16 +2,27 @@
    multi-view inputs grow the page instead of nesting scroll areas. */
 .screen.generate {
   --gutter: clamp(16px, 2.2vw, 38px);
+  display: flex;
+  flex-direction: column;
   padding: var(--gutter);
 }
-.generate > * {
-  max-width: 1500px;
+.generate > :not(.sr-only) {
+  flex-shrink: 0;
+  width: min(100%, 1500px);
   margin-inline: auto;
+}
+@media (max-height: 750px) {
+  .screen.generate { --gutter: 14px; }
+}
+@media (max-height: 640px) {
+  .screen.generate { --gutter: 10px; }
+}
+.screen.generate:has(> .activity) {
+  padding-block: min(var(--gutter), var(--s-4));
 }
 .generate-notice,
 .generate > .error,
-.generate > .setup,
-.activity {
+.generate > .setup {
   margin-bottom: var(--s-5);
 }
 .generate-notice > .row {
@@ -19,12 +30,13 @@
   flex-direction: row;
   gap: var(--s-2);
 }
-.workspace {
+.generate > .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(414px, 39%, 560px);
   gap: var(--gutter);
-  min-height: min(880px, 100vh - var(--bar) - 2 * var(--gutter));
-  align-items: stretch;
+  /* Let banners take their natural height and size the controls to the space left below. */
+  flex: 0 1 880px;
+  container: workspace / size;
 }
 .workspace-input,
 .workspace-settings {
@@ -217,7 +229,7 @@ kbd {
 .single-well {
   position: relative;
   flex: 1 1 auto;
-  height: min(420px, 46vh);
+  height: min(420px, 55cqh);
   min-height: 160px;
   border: 1px solid var(--border-soft);
   border-radius: var(--r-1);
@@ -808,7 +820,7 @@ kbd {
 @container (max-width: 415px) {
   .generate-row kbd { display: none; }
 }
-@media (min-height: 930px) {
+@container workspace (height >= 865px) {
   .composer { gap: 34px; }
   .composer-block { gap: 12px; }
   .composer .section-head h2 { font-size: 17px; }
@@ -819,7 +831,7 @@ kbd {
   .composer-note, .estimate { font-size: 13px; line-height: 19px; }
 }
 /* Keep the longer finishing plans beside the reference at the default height. */
-@media (min-height: 751px) and (max-height: 900px) {
+@container workspace (705px <= height < 800px) {
   .workspace-settings:has(.option:nth-child(4)) {
     gap: 12px;
     padding-block: 18px;
@@ -828,8 +840,7 @@ kbd {
   .composer:has(.option:nth-child(4)) .composer-block { gap: 6px; }
   .opt-list:has(.option:nth-child(4)) :is(.opt, .opt-line) { min-height: 30px; }
 }
-@media (max-height: 750px) {
-  .screen.generate { --gutter: 14px; }
+@container workspace (height < 705px) {
   .workspace-settings { padding: 14px 18px; gap: 12px; }
   .composer { gap: 12px; }
   .composer-block { gap: 6px; }
@@ -839,24 +850,51 @@ kbd {
   .generate-row .btn.primary { min-height: 42px; }
   .target-empty { padding-bottom: 20px; }
 }
-@media (max-height: 640px) {
-  .screen.generate { --gutter: 10px; }
+@container workspace (height < 640px) {
   .target { min-height: 342px; }
   .generate-row .btn.primary { min-height: 40px; }
   .workspace-settings { gap: 6px; padding-block: 8px; }
   .workspace-input { gap: 12px; }
   .smith-tips { padding-left: 116px; min-height: 84px; padding-block: 8px; }
   .smith-tips::before { height: 92px; width: 100px; }
-  .composer { gap: 8px; }
+  .composer { gap: clamp(8px, 20cqh - 100px, 16px); }
   .composer-block, .generate-foot, .generate-row { gap: 4px; }
   .model-heading .text-btn { font-size: 11px; }
   .composer .section-head h2 { font-size: 14px; }
   .preset { padding: 4px 2px; gap: 0; }
-  .preset-art { width: 28px; }
+  .preset-art { width: clamp(28px, 60cqh - 300px, 52px); }
   .opt, .opt-line { min-height: 26px; }
   .model-pick { height: 27px; }
   .generate-why { font-size: 11px; }
   .target-empty .browse { height: 36px; margin-top: 4px; }
+}
+/* In the shortest workspaces, pair the switches and put the estimate beside Forge. */
+@container workspace (height < 540px) {
+  .target { min-height: 300px; }
+  .workspace-settings { padding-inline: var(--s-3); }
+  .generate-row kbd { display: none; }
+  .opt-list:has(> .option):not(:has(.composer-skip)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--s-3);
+  }
+  .opt-line { gap: var(--s-1); }
+  .opt-name { font: var(--t-caption); }
+  .generate-foot:not(:has(.estimate .small, .estimate .error)) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    .generate-row { display: contents; }
+    .btn.primary {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      padding-inline: var(--s-2);
+      font-size: 15px;
+    }
+  }
+}
+@container workspace (height < 470px) {
+  .preset-art { display: none; }
 }
 .estimate {
   display: flex;
@@ -892,6 +930,7 @@ kbd {
 /* The jobs started here, as the mockup's card: a well with the image, its name and state, the
    track of its stages. A sheet's check opens under its row. */
 .activity {
+  margin-bottom: min(var(--gutter), var(--s-4));
   container-type: inline-size;
 }
 .activity-row {
@@ -900,12 +939,16 @@ kbd {
   grid-template-areas: 'thumb text track actions';
   align-items: center;
   gap: var(--s-4);
-  padding: var(--s-3) var(--s-4);
+  padding: var(--s-2) var(--s-4);
 }
 .activity-row > .thumb {
   grid-area: thumb;
   border: 1px solid var(--border-soft);
   background: var(--surface);
+}
+@media (max-height: 700px) {
+  .activity-row { padding-block: var(--s-1); }
+  .activity-row > .thumb { width: 40px; height: 40px; }
 }
 .activity-row > .activity-text {
   grid-area: text;
