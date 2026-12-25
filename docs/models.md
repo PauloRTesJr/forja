@@ -92,4 +92,4 @@ manifest_dirs = ["/home/you/forja-models/mymodel"]
 
 An adapter is code that runs on your computer with your permissions, in its own process but not in a sandbox. Add only packages whose source and author you trust. Writing one is covered in [adding a model](contributing/adding-a-model.md).
 
-Hosted models (fal.ai) are covered in [model hubs](hubs.md).
+Hosted models (fal.ai, OpenRouter) are covered in [model hubs](hubs.md).

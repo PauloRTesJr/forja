@@ -84,7 +84,7 @@ Providers you add are written as `[[providers]]` entries that hold the address a
 
 | Key | For | What it is |
 |---|---|---|
-| `vendor` | RunPod, Modal, a hub | `runpod`, `modal` or `fal` |
+| `vendor` | RunPod, Modal, a hub | `runpod`, `modal`, `fal` or `openrouter` |
 | `paid` | any | Whether it costs money |
 | `price_usd_per_second` | rented GPUs, a paid ComfyUI | What its time costs |
 | `price` | rented GPUs | A price table entry for its time, when `price_usd_per_second` is not set |

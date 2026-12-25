@@ -40,7 +40,7 @@ Binding beyond loopback requires a token and TLS. Add it from another computer w
 
 A provider that manages models on its own machine also implements `provider.Installer` (checks, fixes, install, remove, task progress). A hosted API has nothing to install and does not.
 
-Map the vendor's models onto stage types as `core/internal/provider/fal/` does: from each model's input and output schema, one image in and a GLB out does shape and texture, an image and a mesh in does texture (decision 16). Record what each run costs so spending limits can be enforced.
+Map the vendor's models onto stage types as `core/internal/provider/fal/` does: from each model's input and output schema, one image in and a GLB out does shape and texture, an image and a mesh in does texture (decision 16). What hosted APIs share (retries, inline inputs, downloads into the store, the `stage.billed` event) is in `core/internal/provider/hosted/`. A hub also implements `provider.Hub`; its entry in `Kinds()` is all the app and `forja hubs connect` need to offer it. Record what each run costs so spending limits can be enforced.
 
 ### 2. Register it
 

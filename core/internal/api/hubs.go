@@ -12,32 +12,39 @@ import (
 	"forja/internal/engineapi"
 	"forja/internal/plain"
 	"forja/internal/provider"
-	"forja/internal/provider/fal"
 	"forja/internal/providers"
 	"forja/internal/secrets"
 )
 
 // hubAdd connects a model hub with its API key: the key is tested, stored in the keychain, and
-// the hub joins config.toml with the recommended models (docs/decisions.md, decision 16).
+// the hub joins config.toml with the models it starts with (docs/decisions.md, decision 16).
 func (s *Server) hubAdd(w http.ResponseWriter, r *http.Request, vendor, key string) {
-	if vendor != fal.Vendor {
+	kind, ok := providers.HubKind(vendor)
+	if !ok {
 		problem(w, 422, "model hub "+vendor+" is not supported")
 		return
 	}
 	if key == "" {
-		problem(w, 422, "paste the API key from your fal.ai dashboard")
+		problem(w, 422, "paste an API key from "+kind.KeyURL)
 		return
 	}
-	id := s.newProviderID("fal")
+	id := s.newProviderID(vendor)
+	pc := config.Provider{ID: id, Label: kind.Label, Kind: kind.Kind, Vendor: vendor, Secret: providers.SecretName(id), Paid: true}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	recommended := fal.RecommendedIDs()
-	if err := fal.New(id, key, recommended, s.Store).Health(ctx); err != nil {
+	p, err := providers.BuildWithKey(pc, s.Store, key)
+	if err != nil {
 		problem(w, 422, plain.Err(err))
 		return
 	}
-	pc := config.Provider{ID: id, Label: "fal.ai", Kind: string(provider.KindAPI), Vendor: fal.Vendor,
-		Secret: providers.SecretName(id), Paid: true, Models: recommended}
+	if err := p.Health(ctx); err != nil {
+		problem(w, 422, plain.Err(err))
+		return
+	}
+	if pc.Models, err = p.(provider.Hub).Starters(ctx); err != nil {
+		problem(w, 422, plain.Err(err))
+		return
+	}
 	if err := secrets.Set(pc.Secret, key); err != nil {
 		problem(w, 500, "could not store the key in "+secrets.Store()+": "+err.Error())
 		return

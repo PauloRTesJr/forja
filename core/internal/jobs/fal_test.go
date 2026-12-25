@@ -11,6 +11,7 @@ import (
 
 	"forja/internal/library"
 	"forja/internal/provider/fal"
+	"forja/internal/provider/openrouter"
 )
 
 // fakeFalQueue answers fal's catalog, pricing and queue for one image-to-3D endpoint priced
@@ -95,5 +96,48 @@ func TestAJobOnFalRunsTheHostedModelAndRecordsItsCost(t *testing.T) {
 	if _, err := r.Submit(context.Background(), SubmitRequest{Input: img, Preset: "mobile-prop", Project: tight}); err == nil ||
 		!strings.Contains(err.Error(), "per image") {
 		t.Fatalf("over the limit: %v", err)
+	}
+}
+
+// A provider that says what it charged is recorded at that, not at the price expected.
+func TestWhatAProviderSaysItChargedIsWhatIsRecorded(t *testing.T) {
+	r, fp, _, st, img := setup(t)
+	fp.set(func(f *fakeProvider) { f.pngs = true })
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		switch req.Method + " " + req.URL.Path {
+		case "GET /3d/models":
+			_, _ = w.Write([]byte(`{"data":[{"id":"x/oneshot","name":"One shot","input_modalities":[{"type":"image"}],
+				"output_modalities":[{"type":"3d","format":"glb"}],"pricing":{"request":"0.3"}}]}`))
+		case "POST /3d":
+			w.WriteHeader(202)
+			_, _ = w.Write([]byte(`{"polling_url":"` + srv.URL + `/3d/j"}`))
+		case "GET /3d/j":
+			_, _ = w.Write([]byte(`{"status":"completed","usage":{"cost":0.45},"unsigned_urls":["` + srv.URL + `/3d/j/content"]}`))
+		case "GET /3d/j/content":
+			http.Redirect(w, req, "/file.glb", http.StatusFound)
+		case "GET /file.glb":
+			_, _ = w.Write([]byte("glTF\x02\x00\x00\x00 fake mesh"))
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	p := openrouter.New("openrouter", "test-key", []string{"x/oneshot"}, st)
+	p.API = srv.URL + "/3d"
+	r.providers.Add(p)
+	project := withProject(t, "[routing]\npriority = [\"local\", \"openrouter\"]\n[models.stages]\nshape = \"x/oneshot\"\n")
+	j, err := r.Submit(context.Background(), SubmitRequest{Input: img, Preset: "mobile-prop", Project: project})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(stageIDs(j), "paint") || providers(j)["shape"] != "openrouter" {
+		t.Fatalf("stages %s routes %v", stageIDs(j), providers(j))
+	}
+	if got := wait(t, r, j.ID); got.Status != library.Succeeded {
+		t.Fatalf("%s: %s", got.Status, got.Error)
+	}
+	if spent, _ := r.db.SpentOn(context.Background(), j.ID); spent != 0.45 {
+		t.Fatalf("recorded %v", spent)
 	}
 }

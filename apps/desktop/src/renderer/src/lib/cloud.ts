@@ -12,6 +12,11 @@ export function cloudKinds(kinds: ProviderKind[]): ProviderKind[] {
   return kinds.filter((k) => k.kind === 'serverless' || k.kind === 'comfyui' || (k.kind === 'engine' && !!k.vendor))
 }
 
+/** The model hubs (fal.ai, OpenRouter) not connected yet: each joins once, with its key. */
+export function hubsToConnect(kinds: ProviderKind[], providers: Pick<ProviderRow, 'kind' | 'vendor'>[]): ProviderKind[] {
+  return kinds.filter((k) => k.kind === 'api' && !providers.some((p) => p.kind === 'api' && p.vendor === k.vendor))
+}
+
 export const kindKey = (k: ProviderKind): string => `${k.kind}/${k.vendor ?? ''}`
 
 /** Fields to fill before the core can try the settings; a volume asks for all of its own. */

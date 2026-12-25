@@ -105,8 +105,11 @@ func (r *Registry) All() []Provider {
 	return out
 }
 
-// Hub is implemented by providers with a catalog to browse and add models from (fal.ai).
+// Hub is implemented by providers with a catalog to browse and add models from (fal.ai,
+// OpenRouter).
 type Hub interface {
+	// Starters are the models a new connection begins with.
+	Starters(ctx context.Context) ([]string, error)
 	Search(ctx context.Context, query, cursor string) (*engineapi.CatalogPage, error)
 	// Check describes one model before it is added; Problem is set when Forja cannot call it.
 	Check(ctx context.Context, model string) (engineapi.CatalogModel, error)
