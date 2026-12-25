@@ -48,6 +48,7 @@ type fake struct {
 	mu       sync.Mutex
 	polls    []string
 	polled   int
+	onPoll   func() // runs at each poll
 	refuse   []int // statuses the next submissions get
 	submits  int
 	body     map[string]any
@@ -124,6 +125,9 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 	case "GET /3d/job-1":
 		answer := f.polls[min(f.polled, len(f.polls)-1)]
 		f.polled++
+		if f.onPoll != nil {
+			f.onPoll()
+		}
 		if answer == "" {
 			w.WriteHeader(502)
 			return
@@ -365,7 +369,8 @@ func TestACancelledRunIsBilled(t *testing.T) {
 	f.polls = []string{generating}
 	p, st := newProvider(t, f, key)
 	ctx, cancel := context.WithCancel(context.Background())
-	time.AfterFunc(50*time.Millisecond, cancel)
+	defer cancel()
+	f.onPoll = cancel // by then OpenRouter has accepted it, however slow the machine
 	got, bill, _ := run(t, ctx, p, engineapi.StageSpec{Inputs: []string{picture(t, st, 256)}})
 	if got.Status != "cancelled" || bill == nil || *bill != -1 {
 		t.Fatalf("%s, billed %v", got.Status, bill)
