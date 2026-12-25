@@ -49,7 +49,7 @@ type fake struct {
 	polls    []string
 	polled   int
 	onPoll   func() // runs at each poll
-	refuse   []int // statuses the next submissions get
+	refuse   []int  // statuses the next submissions get
 	submits  int
 	body     map[string]any
 	pollURL  string // replaces the address a submission answers with
