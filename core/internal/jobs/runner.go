@@ -1204,13 +1204,16 @@ func (r *Runner) runBatch(ctx context.Context, a *active, plan *planner.Plan, id
 
 	evs := make(chan engineapi.Event, 64)
 	consumed := make(chan struct{})
-	billed := map[string]bool{}
+	billed := map[string]*float64{} // stages the provider charged for, and how much if it said
 	go func() {
 		defer close(consumed)
 		for ev := range evs {
 			if ev.Type == "stage.billed" {
 				id, _ := ev.Data["stage"].(string)
-				billed[id] = true
+				billed[id] = nil
+				if usd, ok := ev.Data["usd"].(float64); ok {
+					billed[id] = &usd
+				}
 				continue
 			}
 			r.onEngineEvent(ctx, a, p, ev)

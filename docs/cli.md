@@ -46,7 +46,7 @@ forja daemon stop     # stop it and its engine
 Keys never go on the command line, where shell history would keep them. Commands that take one read it from stdin:
 
 ```sh
-forja hubs connect fal < fal-key.txt
+forja hubs connect fal < fal-key.txt              # or openrouter
 forja secret set my-key < key.txt
 forja providers add 192.0.2.10 --token-stdin < token.txt
 forja providers add runpod <your-endpoint-id> < runpod-key.txt

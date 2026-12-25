@@ -1,6 +1,7 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { addHubModel, connectHub, searchCatalog, thumbnailURL, type CatalogModel } from '../lib/api'
+import { addHubModel, connectHub, providerKinds, searchCatalog, thumbnailURL, type CatalogModel, type ProviderKind, type ProviderRow } from '../lib/api'
+import { hubsToConnect } from '../lib/cloud'
 import { keys } from '../lib/events'
 import { money } from '../lib/format'
 import { useToast } from '../lib/toast'
@@ -9,14 +10,20 @@ import { Dialog, DialogActions } from './Dialog'
 import { Empty } from './Empty'
 import { ImageIcon, NoResultsIcon } from './icons'
 
-/** Connects fal.ai with an API key, which is tested and then kept in the keychain. */
-export function ConnectHub({ onClose }: { onClose: () => void }) {
+/** The model hubs that can still be connected, as the core describes them. */
+export function useHubsToConnect(providers: ProviderRow[] | undefined): ProviderKind[] {
+  const kinds = useQuery({ queryKey: ['provider-kinds'], queryFn: providerKinds, staleTime: Infinity })
+  return providers && kinds.data ? hubsToConnect(kinds.data, providers) : []
+}
+
+/** Connects a model hub with an API key, which is tested and then kept in the keychain. */
+export function ConnectHub({ hub, onClose }: { hub: ProviderKind; onClose: () => void }) {
   const toast = useToast()
   const [key, setKey] = useState('')
   const connect = useMutation({
-    mutationFn: () => connectHub('fal', key.trim()),
+    mutationFn: () => connectHub(hub.vendor ?? '', key.trim()),
     onSuccess: () => {
-      toast('fal.ai connected. Its recommended models are on the Models screen.')
+      toast(`${hub.label} connected. Its models are on the Models screen.`)
       onClose()
     },
   })
@@ -25,11 +32,10 @@ export function ConnectHub({ onClose }: { onClose: () => void }) {
     if (key.trim() && !connect.isPending) connect.mutate()
   }
   return (
-    <Dialog title="Connect fal.ai" keepOpen={key !== ''} onClose={onClose}>
+    <Dialog title={`Connect ${hub.label}`} keepOpen={key !== ''} onClose={onClose}>
       <form onSubmit={submit} className="dialog-form">
         <p className="muted">
-          One key connects the recommended hosted 3D models. They are paid per image, run only when you
-          choose one for a step, and receive your reference image.
+          {hub.description} A hosted model runs only when you choose it for a step.
         </p>
         <label className="field">
           <span>API key</span>
@@ -47,11 +53,10 @@ export function ConnectHub({ onClose }: { onClose: () => void }) {
           />
         </label>
         <p className="muted small" id="hub-key-help">
-          Create one in your{' '}
-          <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noreferrer">
-            fal.ai dashboard
+          <a href={hub.key_url} target="_blank" rel="noreferrer">
+            Create one on {hub.label}
           </a>
-          . It is checked with fal.ai, then kept in this computer's keychain, never in a file.
+          . It is checked with {hub.label}, then kept in this computer's keychain, never in a file.
         </p>
         {connect.error && <ErrorBlock role="alert">{(connect.error as Error).message}</ErrorBlock>}
         <DialogActions>

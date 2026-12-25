@@ -20,7 +20,6 @@ import (
 	"forja/internal/provider"
 	"forja/internal/provider/comfyui"
 	"forja/internal/provider/engine"
-	"forja/internal/provider/fal"
 	"forja/internal/provider/runpod"
 	"forja/internal/providers"
 	"forja/internal/secrets"
@@ -307,8 +306,6 @@ func (s *Server) testKey(ctx context.Context, pc config.Provider, key string) er
 		return err
 	case pc.Kind == string(provider.KindServerless) && pc.Vendor == providers.Modal:
 		return checkGateway(ctx, pc.URL, key)
-	case pc.Kind == string(provider.KindAPI) && pc.Vendor == fal.Vendor:
-		return fal.New(pc.ID, key, pc.Models, s.Store).Health(ctx)
 	}
 	p, err := providers.BuildWithKey(pc, s.Store, key)
 	if err != nil {

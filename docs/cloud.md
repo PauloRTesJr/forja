@@ -276,7 +276,7 @@ workflows = { shape = "comfyui/comfyui/shape.json" }
 | Key | What it is |
 |---|---|
 | `kind` | `engine` (another computer, a RunPod pod), `serverless` (RunPod, Modal), `api` (a model hub) or `comfyui` |
-| `vendor` | `runpod` or `modal`; for a hub, `fal` |
+| `vendor` | `runpod` or `modal`; for a hub, `fal` or `openrouter` |
 | `url` | The address of an engine, a Modal gateway or a ComfyUI |
 | `secret` | The keychain entry that holds the key, never the key itself |
 | `fingerprint` | The pinned SHA-256 of an engine's certificate |

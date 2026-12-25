@@ -7,6 +7,7 @@ import {
   removeProvider,
   replaceToken,
   setSharing,
+  type ProviderKind,
   type ProviderRow,
   type Setting,
   type ShareView,
@@ -19,7 +20,7 @@ import { useToast } from '../lib/toast'
 import { AddCloud } from './Cloud'
 import { Choices, ErrorBlock, NumberInput, Pill, Progress, Row, Switch } from './Controls'
 import { Dialog, DialogActions } from './Dialog'
-import { ConnectHub } from './Hub'
+import { ConnectHub, useHubsToConnect } from './Hub'
 import { AddIcon, CopyIcon } from './icons'
 import { Menu, MenuItem, MoreMenu } from './Menu'
 import { PriceTable } from './PriceTable'
@@ -33,7 +34,7 @@ const usd = (n: number): string => `$${n.toFixed(2)}`
 /** Where models run, sharing this computer's GPU, and what paid providers may spend. */
 export function Providers({ settings, onSave, onApply }: { settings: Map<string, Setting>; onSave: Save; onApply: Apply }) {
   const providers = useQuery({ queryKey: keys.providers, queryFn: () => api<ProviderRow[]>('GET', '/v1/providers') })
-  const [adding, setAdding] = useState<'computer' | 'hub' | 'cloud'>()
+  const [adding, setAdding] = useState<'computer' | 'cloud' | ProviderKind>()
   // The core announces when a check ends. A quick one (this computer's) can end before the
   // answer that says it runs is read, so a row left checking asks again once, after the core's limit.
   const checking = providers.data?.some((p) => p.checking) ?? false
@@ -44,7 +45,7 @@ export function Providers({ settings, onSave, onApply }: { settings: Map<string,
     return () => clearTimeout(t)
   }, [checking, providers.dataUpdatedAt, ask])
   const paid = providers.data?.some((p) => p.paid) ?? false
-  const hub = providers.data?.some((p) => p.kind === 'api') ?? false
+  const hubs = useHubsToConnect(providers.data)
   return (
     <>
       <div className="section" id="routing" tabIndex={-1}>
@@ -62,7 +63,7 @@ export function Providers({ settings, onSave, onApply }: { settings: Map<string,
           </ul>
         )}
         <div className="provider-add">
-          <AddMenu hub={hub} onPick={setAdding} />
+          <AddMenu hubs={hubs} onPick={setAdding} />
         </div>
         <div className="settings group">
           <Row setting={settings.get('routing.policy')} label="Where a stage runs" stacked onReset={onApply}>
@@ -94,14 +95,14 @@ export function Providers({ settings, onSave, onApply }: { settings: Map<string,
       {paid && <PriceTable />}
 
       {adding === 'computer' && <AddComputer onClose={() => setAdding(undefined)} />}
-      {adding === 'hub' && <ConnectHub onClose={() => setAdding(undefined)} />}
+      {typeof adding === 'object' && <ConnectHub hub={adding} onClose={() => setAdding(undefined)} />}
       {adding === 'cloud' && <AddCloud onClose={() => setAdding(undefined)} />}
     </>
   )
 }
 
-/** One button for the three kinds of provider that can be added. */
-function AddMenu({ hub, onPick }: { hub: boolean; onPick: (kind: 'computer' | 'hub' | 'cloud') => void }) {
+/** One button for every kind of provider that can be added. */
+function AddMenu({ hubs, onPick }: { hubs: ProviderKind[]; onPick: (kind: 'computer' | 'cloud' | ProviderKind) => void }) {
   return (
     <Menu
       label="Add a provider"
@@ -118,11 +119,11 @@ function AddMenu({ hub, onPick }: { hub: boolean; onPick: (kind: 'computer' | 'h
           <MenuItem menu={id} help="A PC with a GPU on your network that runs Forja." onClick={() => onPick('computer')}>
             Another computer
           </MenuItem>
-          {!hub && (
-            <MenuItem menu={id} help="Hosted 3D models with one API key, paid per image." onClick={() => onPick('hub')}>
-              fal.ai
+          {hubs.map((h) => (
+            <MenuItem key={h.vendor} menu={id} help="Hosted 3D models with one API key, paid per image." onClick={() => onPick(h)}>
+              {h.label}
             </MenuItem>
-          )}
+          ))}
           <MenuItem menu={id} help="RunPod, Modal, or your own ComfyUI workflows." onClick={() => onPick('cloud')}>
             A cloud GPU or ComfyUI
           </MenuItem>

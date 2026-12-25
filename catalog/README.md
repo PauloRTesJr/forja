@@ -42,6 +42,7 @@ Edit [catalog.json](../core/internal/config/catalog.json) on `main`. The desktop
 Keep `version` at 1. The whole document is limited to 1 MiB. The core checks the file and asks the installed engine to validate local changes before replacing `catalog.cache.json`. A missing or invalid cache falls back to the bundled catalog. The app never uploads settings or keys to GitHub.
 
 - `fal` lists supported endpoint IDs and positive ranks. Add only endpoints that map to a Forja stage. A new connection starts with this list. Existing connections keep their choices and see new recommendations first when browsing.
+- OpenRouter has no list here: a connection starts with every model it lists that Forja can use. Do not add a new top-level field for one, since installed versions refuse a catalog with a field they do not know.
 - `prices` supplies default USD rates per `generation`, `second` or `hour`. Use `views_usd` for the price of a generation with side views. User settings have priority.
 - `local` sets each bundled model's `rank` and optionally `name`, `description`, `vram_gb`, `disk_gb` and `defaults`. Values must fit the adapter's parameter definitions. Omitted bundled models keep their original settings.
 
