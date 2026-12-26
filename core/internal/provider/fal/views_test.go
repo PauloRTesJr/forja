@@ -162,3 +162,35 @@ func TestARunSendsSideViewsAsALabeledList(t *testing.T) {
 		t.Fatalf("body %v", f.body)
 	}
 }
+
+// Shaped like the schemas Seed3D 3.0 and Meshy T3 Preview publish: a mesh in model_mesh, views in
+// nullable fields, and T3's GLB next to files that are not the model.
+func TestSeed3DAndT3SchemasMap(t *testing.T) {
+	nullable := map[string]any{"anyOf": []any{str, map[string]any{"type": "null"}}}
+	on := map[string]any{"type": "boolean", "default": true}
+	views := func(kv ...any) map[string]any {
+		return props(append(kv, "image_url", str, "back_image_url", nullable, "left_image_url", nullable,
+			"right_image_url", nullable, "top_image_url", nullable, "bottom_image_url", nullable)...)
+	}
+	mesh := map[string]any{"type": "object", "properties": props("model_mesh", fileRef)}
+
+	shape := MapSchema("s/3", schema("s/3", map[string]any{"type": "object", "required": []any{"image_url"},
+		"properties": views("texture", on, "face_count", seed)}, mesh))
+	if shape.Problem != "" || strings.Join(shape.Tasks, ",") != "shape,texture" || shape.Output != "model_mesh" ||
+		shape.Fixed["texture"] != true || len(shape.Layout.Views()) < 4 || len(shape.Layout.Required()) != 0 {
+		t.Fatalf("seed3d: %+v", shape)
+	}
+	paint := MapSchema("s/3t", schema("s/3t", map[string]any{"type": "object", "required": []any{"image_url", "mesh_url"},
+		"properties": views("mesh_url", str, "preserve_uv", boolean)}, mesh))
+	if paint.Problem != "" || strings.Join(paint.Tasks, ",") != "texture" || paint.Mesh != "mesh_url" ||
+		paint.Output != "model_mesh" || len(paint.Layout.Views()) < 4 {
+		t.Fatalf("seed3d texture: %+v", paint)
+	}
+	t3 := MapSchema("m/t3", schema("m/t3", map[string]any{"type": "object", "required": []any{"image_url"},
+		"properties": props("image_url", str, "texture_image_url", nullable, "should_texture", on, "enable_pbr", boolean, "enable_rigging", boolean)},
+		map[string]any{"type": "object", "properties": props("rigged_character_glb", fileRef, "model_glb", fileRef, "thumbnail", fileRef)}))
+	if t3.Problem != "" || strings.Join(t3.Layout.Fields(), ",") != "image_url" || t3.Output != "model_glb" ||
+		t3.Fixed["enable_pbr"] != true || t3.Fixed["enable_rigging"] != nil {
+		t.Fatalf("t3: %+v", t3)
+	}
+}
