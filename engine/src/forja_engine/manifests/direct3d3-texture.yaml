@@ -1,0 +1,46 @@
+id: direct3d3-texture
+name: Direct3D-V3 Paint
+family: direct3d3
+adapter: forja_direct3d3:Direct3DTexture
+adapter_version: "1"
+tasks: [texture]
+# Below Hunyuan3D-2 Paint until the bench compares them: it is new (2026-12-24), reads the
+# front view alone and paints base color only.
+rank: 8
+description: Paints the low-poly mesh in the colors of the reference, base color only.
+# Estimated: the weights, 9.7 GB; the environment is the one Direct3D-V3 already uses.
+disk_gb: 9.7
+license:
+  spdx: MIT
+  commercial: true
+  restrictions:
+    - "its image encoder, Meta's DINOv3, is under the DINOv3 License: no military, weapons or other uses trade controls forbid"
+  url: https://github.com/DreamTechAI/Direct3D-V3/blob/9e5dbb7604f8e641735939c6b53a68f8d451c610/LICENSE
+# Estimated, upstream publishes no figure. The VRAM manager replaces it with measured peaks.
+vram_gb: 12
+requirements:
+  cuda: { status: supported, min_vram_gb: 10 }
+  mps: { status: unsupported }
+  cpu: { status: unsupported }
+weights:
+  hub: huggingface
+  repo: wushuang98/Direct3D-V3-1.1
+  revision: f0054d67677fdc33b627d7420092ea44764421fa
+  files:
+    - { path: config.json }
+    - { path: model_index.json }
+    - { path: texture_transformers_1024/config.json }
+    - { path: texture_transformers_1024/model.safetensors, sha256: eda525e125fe5af79297b2767462d0e17fc9af3489f24558ea490741614e5493, bytes: 6291460884 }
+  extra:
+    # Gated: accept the DINOv3 License on its Hugging Face page and set HF_TOKEN to install.
+    - repo: facebook/dinov3-vith16plus-pretrain-lvd1689m
+      revision: c807c9eeea853df70aec4069e6f56b28ddc82acc
+      dir: dinov3
+      files:
+        - { path: config.json }
+        - { path: model.safetensors, sha256: 3e1d4d18b9bfa9f28fad8e9de6a783f1313532d3460efa4cd0b12521d81d1a4d, bytes: 3362432800 }
+params:
+  steps: { type: integer, default: 15, minimum: 4, maximum: 50 }
+  guidance_scale: { type: number, default: 2.0, minimum: 1.0, maximum: 10.0 }
+  texture_size: { type: integer, default: 2048, enum: [2048, 4096] }
+  yaw_degrees: { type: number, default: 0, description: Rotate before painting so the front view matches the image }

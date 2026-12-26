@@ -1,0 +1,22 @@
+setuptools
+wheel
+ninja
+packaging
+psutil
+torch==2.7.0
+torchvision==0.22.0
+# DINOv3, the image encoder, arrived in transformers 4.56.
+transformers==4.57.3
+huggingface-hub>=0.34,<1
+safetensors
+# Marching cubes reads this package's private case table, gone in 0.27.
+scikit-image>=0.22,<0.27
+opencv-python-headless
+trimesh>=4.5
+pyfqmr
+xatlas
+scipy
+numpy>=1.26
+pillow
+einops
+tqdm

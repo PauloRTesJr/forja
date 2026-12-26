@@ -42,6 +42,52 @@
       "sha256": "8a51840872a72b525dbce951be0d1aae63f36275d6fea92fe6fa140fa1029382"
     },
     {
+      "id": "direct3d3-texture",
+      "name": "Direct3D-V3 Paint",
+      "family": "direct3d3",
+      "tasks": [
+        "texture"
+      ],
+      "license": {
+        "spdx": "MIT",
+        "commercial": true,
+        "restrictions": [
+          "its image encoder, Meta's DINOv3, is under the DINOv3 License: no military, weapons or other uses trade controls forbid"
+        ]
+      },
+      "adapter_version": "1",
+      "vram_gb": 12.0,
+      "disk_gb": 9.7,
+      "rank": 8,
+      "stub": false,
+      "manifest": "engine/src/forja_engine/manifests/direct3d3-texture.yaml",
+      "sha256": "3847633c3e06bccd61d42af04fdab33332d3cf03dd04fdae5a2641ca1c922176"
+    },
+    {
+      "id": "direct3d3",
+      "name": "Direct3D-V3 1.1",
+      "family": "direct3d3",
+      "tasks": [
+        "shape"
+      ],
+      "license": {
+        "spdx": "MIT AND LicenseRef-Tencent-Hunyuan-FlashVDM",
+        "commercial": true,
+        "restrictions": [
+          "not licensed in the EU, UK or South Korea: VecShape, its first step, carries code under Tencent's FlashVDM license",
+          "separate license above 1M monthly active users (FlashVDM)",
+          "its image encoder, Meta's DINOv3, is under the DINOv3 License: no military, weapons or other uses trade controls forbid"
+        ]
+      },
+      "adapter_version": "1",
+      "vram_gb": 12.0,
+      "disk_gb": 48.3,
+      "rank": 9,
+      "stub": false,
+      "manifest": "engine/src/forja_engine/manifests/direct3d3.yaml",
+      "sha256": "04e06a5f4457c32334e67b759006adb4a64d59113abb3768e62de8cb2c3cd315"
+    },
+    {
       "id": "hunyuan3d2-mv",
       "name": "Hunyuan3D-2mv (turbo)",
       "family": "hunyuan3d2",
