@@ -1,5 +1,5 @@
 // Package openrouter is a model hub provider: 3D models reached through OpenRouter's 3D
-// Generation API with one API key and billed per generation (docs/decisions.md, decision 54).
+// Generation API with one API key and billed per generation (docs/decisions.md, decision 56).
 //
 // The API is an alpha (https://openrouter.ai/docs/guides/overview/multimodal/3d-generation).
 // Its model list says what each model takes, so a new model needs no code. A generation is

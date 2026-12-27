@@ -16,7 +16,7 @@ forja hubs connect openrouter < openrouter-key.txt
 forja hubs ls
 ```
 
-Forja tests the key and keeps it in the OS keychain. fal.ai starts with the [current recommendations](../core/internal/config/catalog.json), OpenRouter with every model of its list that Forja can use. The recommendations include Meshy 7.5, Tripo H3.5, Hunyuan 3D v3.6 and Hyper3D Low Poly.
+Forja tests the key and keeps it in the OS keychain. fal.ai starts with the [current recommendations](../core/internal/config/catalog.json), OpenRouter with every model of its list that Forja can use. The recommendations include Meshy 7.5, Seed3D 3.0, Tripo H3.5, Hunyuan 3D v3.6 and Hyper3D Low Poly.
 
 Already connected? [Update the catalog](models.md#refresh-the-model-catalog), then open the fal.ai hub to add the models you want. Updating keeps your current selection, stage pins and custom prices. From the CLI, run `forja models update-catalog` and then `forja hubs search fal` to see the new recommendations first.
 

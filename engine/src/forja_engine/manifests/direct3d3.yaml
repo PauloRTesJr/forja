@@ -1,0 +1,75 @@
+id: direct3d3
+name: Direct3D-V3 1.1
+family: direct3d3
+adapter: forja_direct3d3:Direct3DShape
+adapter_version: "1"
+tasks: [shape]
+# Below TripoSG, Pixal3D and TRELLIS.2 until the bench compares them on the same references, so
+# installing it does not change what the presets pick where those run.
+rank: 9
+description: Turns the cut-out image into a shape with fine surface relief; needs less VRAM than TRELLIS.2.
+# Estimated: environment about 8 GB (torch 2.7, compiled extensions), weights 40.3 GB.
+disk_gb: 48.3
+license:
+  spdx: MIT AND LicenseRef-Tencent-Hunyuan-FlashVDM
+  commercial: true
+  restrictions:
+    - "not licensed in the EU, UK or South Korea: VecShape, its first step, carries code under Tencent's FlashVDM license"
+    - "separate license above 1M monthly active users (FlashVDM)"
+    - "its image encoder, Meta's DINOv3, is under the DINOv3 License: no military, weapons or other uses trade controls forbid"
+  url: https://github.com/DreamTechAI/VecShape/blob/d92b1cb522ff1b5979ffd671cdbc343807f21bc4/NOTICE
+# Estimated, upstream publishes no figure: each model visits the GPU for its own step only, so
+# the peak is a 3 GB denoiser plus what 180,000 tokens take, or VecShape's 7.5 GB transformer.
+# Over budget, fit-first caps the tokens at 100,000. The VRAM manager replaces it with measured peaks.
+vram_gb: 12
+requirements:
+  cuda: { status: supported, min_vram_gb: 10 }
+  mps: { status: unsupported }
+  cpu: { status: unsupported }
+weights:
+  hub: huggingface
+  repo: wushuang98/Direct3D-V3-1.1
+  revision: f0054d67677fdc33b627d7420092ea44764421fa
+  files:
+    - { path: config.json }
+    - { path: model_index.json }
+    - { path: shape_transformers_512/config.json }
+    - { path: shape_transformers_512/model.safetensors, sha256: 338598e2c0ea429e708f0747c3a9f00cf7055d17384a953da9578b1d96c4c63a, bytes: 6083724604 }
+    - { path: shape_transformers_1024/config.json }
+    - { path: shape_transformers_1024/model.safetensors, sha256: 15914219ec0da7ec0d6bef11eeeb3a0f8159b8d61d4f8725220a7ccddeb6028f, bytes: 6083724604 }
+    - { path: shape_transformers_1536/config.json }
+    - { path: shape_transformers_1536/model.safetensors, sha256: 1fc5d6b326e2c92ca15289cdb06bc2f415898f1259b599624768dbb9db541744, bytes: 6083724604 }
+  extra:
+    # The coarse mesh the cascade refines.
+    - repo: wushuang98/VecShape
+      revision: 91ce3b055dd3564e5db9f519e5a63195ce640050
+      dir: vecshape
+      files:
+        - { path: config.json }
+        - { path: model_index.json }
+        - { path: dit/config.json }
+        - { path: dit/model.safetensors, sha256: 771b2267d7612ab94a4ef5add30ba6108c649334312f2f563e5735a000bcc7f6, bytes: 15055389024 }
+        - { path: vae_decoder/config.json }
+        - { path: vae_decoder/model.safetensors, sha256: 4d80fd3c9aeaa65641b2de51aaea55e986a85ed584a43d9f03527cb649df17dd, bytes: 2380264316 }
+    # VecShape's image encoder (Apache-2.0).
+    - repo: facebook/dinov2-large
+      revision: 47b73eefe95e8d44ec3623f8890bd894b6ea2d6c
+      dir: dinov2
+      files:
+        - { path: config.json }
+        - { path: model.safetensors, sha256: 399fba97a95f22c36834418bc69373364a99af3a1153da1c0fb31db567c92e23, bytes: 1217522888 }
+    # Gated: accept the DINOv3 License on its Hugging Face page and set HF_TOKEN to install.
+    - repo: facebook/dinov3-vith16plus-pretrain-lvd1689m
+      revision: c807c9eeea853df70aec4069e6f56b28ddc82acc
+      dir: dinov3
+      files:
+        - { path: config.json }
+        - { path: model.safetensors, sha256: 3e1d4d18b9bfa9f28fad8e9de6a783f1313532d3460efa4cd0b12521d81d1a4d, bytes: 3362432800 }
+params:
+  resolution: { type: integer, default: 1024, enum: [512, 1024, 1536], description: "The finest voxel grid; 1536 is slower and shows the smallest relief" }
+  steps: { type: integer, default: 15, minimum: 4, maximum: 50, description: Sampling steps of each refining stage }
+  coarse_steps: { type: integer, default: 50, minimum: 10, maximum: 100, description: Sampling steps of the coarse mesh }
+  guidance_scale: { type: number, default: 4.0, minimum: 1.0, maximum: 10.0 }
+  max_tokens: { type: integer, default: 180000, minimum: 20000, maximum: 400000, description: Lower it to use less VRAM and lose some fine detail }
+  max_faces: { type: integer, default: 1000000, minimum: 10000, maximum: 16777216, description: Simplify a denser result to this many triangles }
+  yaw_degrees: { type: number, default: 0, description: Rotate the output about Y if it faces the wrong way }

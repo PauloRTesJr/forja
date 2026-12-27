@@ -1,0 +1,35 @@
+# Direct3D-V3 (MIT), Nanjing University and DreamTech: a sparse diffusion transformer that
+# models the signed distance grid itself, with no latent space, over a coarse mesh from its
+# companion VecShape. Fetched at install time, never committed here.
+name: direct3d3
+python: "3.12"
+# No mps lane: the voxelizer and the hole filler below are CUDA kernels.
+lanes: [cuda]
+# Upstream documents and tests Linux only.
+os: [linux]
+# Upstream asks for torch 2.5 or newer and tests 2.14 on CUDA 13.0. flash-attn publishes a
+# wheel for this one, and compiling it for a newer torch takes hours.
+torch_backend: { cuda: cu128 }
+upstream:
+  # 380 MB: the archive carries upstream's sample images.
+  url: https://codeload.github.com/DreamTechAI/Direct3D-V3/tar.gz/9e5dbb7604f8e641735939c6b53a68f8d451c610
+  sha256: 62bd368ab83dc49b322f83fb927701fa29e283aa38bdaf9b72bf1bd785b82c65
+  license: MIT
+  pythonpath: ["."]
+  extra:
+    # The coarse mesh Direct3D-V3 refines. Its region attention and grid evaluation are derived
+    # from Tencent's FlashVDM and stay under that license (its NOTICE).
+    - name: vecshape
+      url: https://codeload.github.com/DreamTechAI/VecShape/tar.gz/d92b1cb522ff1b5979ffd671cdbc343807f21bc4
+      sha256: 335179da663d3967d418533b18079dbed38d72b0f90adc2bc6514a098eb5fe0e
+      license: MIT AND LicenseRef-Tencent-Hunyuan-FlashVDM
+      pythonpath: ["."]
+# flash-attn's build fetches its wheel for this torch. The voxelizers and the hole filler are
+# upstream's own CUDA extensions; nvdiffrast rasterizes the UVs the albedo is baked into.
+build:
+  - flash-attn==2.8.3
+  - "{upstream}/third_party/voxelization"
+  - "{upstream}/third_party/fill_holes"
+  - "{upstream}/third_party/texture_voxelization"
+  - nvdiffrast @ git+https://github.com/NVlabs/nvdiffrast.git@253ac4fcea7de5f396371124af597e6cc957bfae
+smoke: "import torch, flash_attn, cudavoxelize, fillhole_cpp, direct3d_texture_voxelization, nvdiffrast.torch, vecshape, direct3d.pipeline, direct3d.utils.sparse_mc, direct3d.texture.bake"
