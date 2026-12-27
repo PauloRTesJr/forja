@@ -12,6 +12,7 @@ import (
 	"forja/internal/provider/comfyui"
 	"forja/internal/provider/engine"
 	"forja/internal/provider/fal"
+	"forja/internal/provider/openrouter"
 	"forja/internal/provider/runpod"
 	"forja/internal/secrets"
 	"forja/internal/store"
@@ -45,8 +46,11 @@ func BuildWithKey(pc config.Provider, st *store.Store, key string) (provider.Pro
 		p.Price(pc.PriceUSDPerSecond)
 		return p, nil
 	case provider.KindAPI:
-		if pc.Vendor == fal.Vendor {
+		switch pc.Vendor {
+		case fal.Vendor:
 			return fal.New(pc.ID, key, pc.Models, st), nil
+		case openrouter.Vendor:
+			return openrouter.New(pc.ID, key, pc.Models, st), nil
 		}
 		return nil, fmt.Errorf("model hub %q is not supported", pc.Vendor)
 	case provider.KindServerless:
@@ -114,6 +118,16 @@ type Field struct {
 	Unit     string `json:"unit,omitempty"`
 }
 
+// HubKind describes a model hub by its vendor.
+func HubKind(vendor string) (Kind, bool) {
+	for _, k := range Kinds() {
+		if k.Kind == string(provider.KindAPI) && k.Vendor == vendor {
+			return k, true
+		}
+	}
+	return Kind{}, false
+}
+
 // Kinds lists what the core can add today.
 func Kinds() []Kind {
 	return []Kind{
@@ -139,6 +153,18 @@ func Kinds() []Kind {
 			Fields: []Field{
 				{Key: "token", Label: "API key", Type: "secret", Placeholder: "fal key",
 					Help: "Create one in your fal.ai dashboard. Stored in the keychain, never in a file."},
+			},
+		},
+		{
+			Kind:        string(provider.KindAPI),
+			Vendor:      openrouter.Vendor,
+			Label:       "OpenRouter",
+			Description: "Hosted 3D models (Hunyuan3D 3.6 first) through OpenRouter's 3D API, an alpha, with one API key. Pay per generation; your reference image is sent to OpenRouter and the model's provider.",
+			Paid:        true,
+			KeyURL:      "https://openrouter.ai/settings/keys",
+			Fields: []Field{
+				{Key: "token", Label: "API key", Type: "secret", Placeholder: "sk-or-…",
+					Help: "Create one in your OpenRouter settings. Stored in the keychain, never in a file."},
 			},
 		},
 		{

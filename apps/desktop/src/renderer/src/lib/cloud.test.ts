@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ProviderKind, ProviderRow } from './api'
-import { badNumber, bodyFor, carryValues, cloudKinds, missing, placeNote, plainProblem, priceNote, providerState } from './cloud'
+import { badNumber, bodyFor, carryValues, cloudKinds, hubsToConnect, missing, placeNote, plainProblem, priceNote, providerState } from './cloud'
 
 const runpod: ProviderKind = {
   kind: 'serverless',
@@ -54,6 +54,16 @@ describe('cloudKinds', () => {
       { ...runpod, kind: 'api', vendor: 'fal', label: 'fal.ai' },
     ]
     expect(cloudKinds(kinds).map((k) => k.label)).toEqual(['RunPod serverless', 'ComfyUI', 'RunPod pod'])
+  })
+})
+
+describe('hubsToConnect', () => {
+  const hub = (vendor: string): ProviderKind => ({ ...comfy, kind: 'api', vendor, label: vendor })
+
+  it('offers each hub until it is connected, and nothing that is not a hub', () => {
+    const kinds = [runpod, comfy, hub('fal'), hub('openrouter')]
+    expect(hubsToConnect(kinds, []).map((k) => k.vendor)).toEqual(['fal', 'openrouter'])
+    expect(hubsToConnect(kinds, [row(), row({ kind: 'api', vendor: 'fal' })]).map((k) => k.vendor)).toEqual(['openrouter'])
   })
 })
 

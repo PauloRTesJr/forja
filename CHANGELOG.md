@@ -3,6 +3,23 @@
 Every change to Forja, newest first, generated from the commit history (`make changelog`).
 App, core and engine share one version.
 
+## 0.5.0 (2026-12-27)
+
+### Features
+
+- connect OpenRouter's hosted 3D models as a second model hub
+- catalog: recommend Seed3D 3.0 and Meshy T3 Preview on fal.ai
+- engine: add Direct3D-V3 1.1 for shape and texture
+- catalog: drop retiring Hunyuan 3D v3.1 and superseded Meshy 7.1
+
+### Tests
+
+- core: cancel the OpenRouter run once its job is accepted, not after a delay
+
+### Other
+
+- core: gofmt the OpenRouter tests
+
 ## 0.4.1 (2026-12-13)
 
 ### Fixes

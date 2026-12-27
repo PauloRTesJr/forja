@@ -9,7 +9,7 @@ import { AlertIcon, ChevronIcon, ModelsIcon } from '../components/icons'
 import { MenuItem, MoreMenu } from '../components/Menu'
 import { ScreenHead, SectionLinks } from '../components/ScreenHead'
 import { Setup } from '../components/Setup'
-import { Catalog, ConnectHub } from '../components/Hub'
+import { Catalog, ConnectHub, useHubsToConnect } from '../components/Hub'
 import {
   api,
   fetchModels,
@@ -21,6 +21,7 @@ import {
   type InstallTask,
   type Job,
   type Model,
+  type ProviderKind,
   type ProviderRow,
   type Setup as SetupView,
 } from '../lib/api'
@@ -98,10 +99,11 @@ export function Models({ available, updating, onUpdate }: { available: boolean; 
   const [open, setOpen] = useState<string>()
   const [testing, setTesting] = useState(false)
   const [later, setLater] = useState(false)
-  const [connecting, setConnecting] = useState(false)
-  const [browsing, setBrowsing] = useState(false)
+  const [connecting, setConnecting] = useState<ProviderKind>()
+  const [browsing, setBrowsing] = useState<ProviderRow>()
   const find = (key?: string): Model | undefined => (key ? models.data?.find((m) => rowKey(m) === key) : undefined)
-  const hub = providers.data?.find((p) => p.kind === 'api')
+  const hubs = providers.data?.filter((p) => p.kind === 'api') ?? []
+  const toConnect = useHubsToConnect(providers.data)
 
   const free = useMutation({
     mutationFn: () => api<void>('POST', '/v1/engine/unload'),
@@ -223,19 +225,28 @@ export function Models({ available, updating, onUpdate }: { available: boolean; 
         />
       ))}
 
-      {providers.data && (
+      {hubs.length + toConnect.length > 0 && (
         <div className="notice hub-cta">
           <div>
-            <strong>{hub ? `More hosted models on ${hub.label}` : 'Hosted models'}</strong>
+            <strong>{hubs.length > 0 ? 'More hosted models' : 'Hosted models'}</strong>
             <span>
-              {hub
-                ? `Search ${hub.label}'s image-to-3D catalog and add the models you want to choose from.`
-                : 'Connect fal.ai to use the recommended hosted models with one API key. Paid per image, and used only when you choose one for a step.'}
+              {hubs.length > 0 && `Search the image-to-3D catalog of ${hubs.map((h) => h.label).join(' or ')} and add the models you want to choose from. `}
+              {toConnect.length > 0 &&
+                `Connect ${toConnect.map((h) => h.label).join(' or ')} to use its hosted models with one API key. Paid per image, and used only when you choose one for a step.`}
             </span>
           </div>
-          <button className="btn" onClick={() => (hub ? setBrowsing(true) : setConnecting(true))}>
-            {hub ? 'Add models…' : 'Connect fal.ai…'}
-          </button>
+          <div className="hub-actions">
+            {hubs.map((h) => (
+              <button key={h.id} className="btn" onClick={() => setBrowsing(h)}>
+                Add from {h.label}…
+              </button>
+            ))}
+            {toConnect.map((h) => (
+              <button key={h.vendor} className="btn" onClick={() => setConnecting(h)}>
+                Connect {h.label}…
+              </button>
+            ))}
+          </div>
         </div>
       )}
       <Benchmark />
@@ -254,8 +265,8 @@ export function Models({ available, updating, onUpdate }: { available: boolean; 
           }}
         />
       )}
-      {connecting && <ConnectHub onClose={() => setConnecting(false)} />}
-      {browsing && hub && <Catalog provider={hub.id} label={hub.label} onClose={() => setBrowsing(false)} />}
+      {connecting && <ConnectHub hub={connecting} onClose={() => setConnecting(undefined)} />}
+      {browsing && <Catalog provider={browsing.id} label={browsing.label} onClose={() => setBrowsing(undefined)} />}
     </div>
   )
 }

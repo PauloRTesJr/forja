@@ -20,6 +20,7 @@ import (
 	"forja/internal/installs"
 	"forja/internal/library"
 	"forja/internal/provider/fal"
+	"forja/internal/provider/openrouter"
 	"forja/internal/secrets"
 )
 
@@ -707,4 +708,47 @@ func TestEventsArePrintedAsJSONLines(t *testing.T) {
 		t.Fatalf("%v: %q", err, line)
 	}
 	_ = done // the stream ends with the test's core
+}
+
+func TestOpenRouterIsConnectedAndItsModelPriced(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer openrouter-test" {
+			w.WriteHeader(401)
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":[{"id":"tencent/hy-3d-3.6","name":"HY 3D 3.6","created":2,"input_modalities":[{"type":"image"}],
+			"output_modalities":[{"type":"3d","format":"glb"}],"pricing":{"request":"1.4","image_request":"1.3"},
+			"supported_parameters":{"images":{"type":"boolean"},"enable_pbr":{"type":"boolean"}}},
+			{"id":"x/words","name":"Words","created":1,"input_modalities":[{"type":"text"}],
+			"output_modalities":[{"type":"3d","format":"glb"}],"pricing":{"request":"1"}}]}`))
+	}))
+	t.Cleanup(srv.Close)
+	base := openrouter.APIBase
+	openrouter.APIBase = srv.URL
+	t.Cleanup(func() { openrouter.APIBase = base })
+	h := newHarness(t)
+	if r := h.cli("wrong\n", "hubs", "connect", "openrouter"); r.code != 1 || !strings.Contains(r.err, "refused the API key") {
+		t.Fatalf("a wrong key: exit %d: %s", r.code, r.err)
+	}
+	if out := h.cli("openrouter-test\n", "hubs", "connect", "openrouter"); out.code != 0 || !strings.Contains(out.out, "Connected OpenRouter as openrouter") {
+		t.Fatalf("exit %d\n%s%s", out.code, out.out, out.err)
+	}
+	cfg, err := config.Load("", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pc, ok := cfg.ProviderConfig("openrouter"); !ok || !pc.Paid || !slices.Equal(pc.Models, []string{"tencent/hy-3d-3.6"}) {
+		t.Fatalf("provider %+v", pc)
+	}
+	if out := h.ok("hubs", "search", "openrouter"); !strings.Contains(out, "cannot use: it does not take an image") {
+		t.Fatalf("hubs search:\n%s", out)
+	}
+	h.ok("models", "pin", "shape", "tencent/hy-3d-3.6")
+	// The price table's entry stands in for the listed price, which leaves the maps' surcharge out.
+	if out := h.ok("generate", h.image("chest.png"), "--preset", "draft", "--dry-run"); !strings.Contains(out, "$1.95 per generation") {
+		t.Fatalf("dry run:\n%s", out)
+	}
+	if r := h.cli("other\n", "providers", "token", "openrouter"); r.code != 1 {
+		t.Fatalf("a wrong new key was kept: %s", r.out)
+	}
 }

@@ -11,7 +11,7 @@
 - [macOS and Apple Silicon](macos.md): what a Mac runs itself, a Mac as a client of a GPU computer, building and signing the DMGs.
 - [Sharing a GPU over the network](sharing.md): pairing another computer with a six-digit code.
 - [Cloud GPUs](cloud.md): the engine's Docker image, RunPod serverless and pods, Modal, ComfyUI workflows.
-- [Model hubs (fal.ai)](hubs.md): hosted models and their prices.
+- [Model hubs (fal.ai, OpenRouter)](hubs.md): hosted models and their prices.
 - [Routing, estimates and spending](routing.md): which provider runs a stage, fallback, estimates before queueing, the price table, spending limits.
 - [Library, export and Blender](library.md): exporting to other formats, Open in Blender, dragging assets out, exporting into a project, what stays on disk.
 - [Benchmarks](bench.md): `forja bench`, suites, what is measured, comparing runs, the CI gate.

@@ -17,7 +17,7 @@ forja CLI ───────────────────────�
               ┌─────────────────────────┼─────────────────────┬───────────────┐
               v                         v                     v               v
         local engine            engine on the LAN       hosted model hub   rented GPUs, ComfyUI
-      (same object store)      (TLS, pinned cert)          (fal.ai)        (RunPod, Modal)
+      (same object store)      (TLS, pinned cert)    (fal.ai, OpenRouter)  (RunPod, Modal)
               │
        model workers: one process per family, each in its own uv environment
 ```

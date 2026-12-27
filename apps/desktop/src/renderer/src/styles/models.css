@@ -264,6 +264,12 @@
 .hub-cta {
   margin-top: var(--s-5);
 }
+.notice > .hub-actions {
+  display: flex;
+  flex: none;
+  flex-flow: row wrap;
+  gap: var(--s-2);
+}
 
 /* A license in a sentence: its name, a flag when it is non-commercial, then its limits on their own line. */
 .license-line .pill {

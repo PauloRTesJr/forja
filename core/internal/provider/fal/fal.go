@@ -10,14 +10,10 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"path"
@@ -30,6 +26,7 @@ import (
 	"forja/internal/config"
 	"forja/internal/engineapi"
 	"forja/internal/provider"
+	"forja/internal/provider/hosted"
 	"forja/internal/store"
 )
 
@@ -65,11 +62,8 @@ const (
 	// fal returns at most this many models per page when schemas are included.
 	pageSize = 10
 	stale    = 10 * time.Minute
-	maxMesh  = 2 << 30
 	// callTimeout bounds one request to fal's API or queue; a submission carries its images inline.
 	callTimeout = 2 * time.Minute
-	// downloadTimeout bounds one download of a result file.
-	downloadTimeout = 10 * time.Minute
 	// failures is how many transient errors in a row one request survives.
 	failures = 5
 )
@@ -165,10 +159,10 @@ func (p *Provider) request(ctx context.Context, method, rawURL string, body any,
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		return &httpError{resp.StatusCode, "fal.ai refused the API key"}
+		return &hosted.HTTPError{Status: resp.StatusCode, Msg: "fal.ai refused the API key"}
 	}
 	if resp.StatusCode >= 400 {
-		return &httpError{resp.StatusCode, fmt.Sprintf("fal.ai answered %s: %s", resp.Status, problemOf(raw))}
+		return &hosted.HTTPError{Status: resp.StatusCode, Msg: fmt.Sprintf("fal.ai answered %s: %s", resp.Status, problemOf(raw))}
 	}
 	if err != nil {
 		return fmt.Errorf("reading fal.ai's answer: %w", err)
@@ -179,67 +173,18 @@ func (p *Provider) request(ctx context.Context, method, rawURL string, body any,
 	return nil
 }
 
-// httpError is fal.ai answering with an error status.
-type httpError struct {
-	Status int
-	Msg    string
-}
-
-func (e *httpError) Error() string { return e.Msg }
-
-// StatusCode tells the job runner fal.ai answered: only a 5xx or no answer at all reads as
-// fal.ai down, which may move a stage to another provider.
-func (e *httpError) StatusCode() int { return e.Status }
-
-// permanent marks an error that trying again cannot fix, such as a file that is not a GLB.
-type permanent struct{ error }
-
-func (e permanent) Unwrap() error { return e.error }
-
-// transient reports an error worth trying again: no answer, a rate limit or a server error.
-// A timeout of one request is transient; the end of ctx is not.
-func transient(ctx context.Context, err error) bool {
-	if err == nil || ctx.Err() != nil {
-		return false
-	}
-	var pe permanent
-	if errors.As(err, &pe) {
-		return false
-	}
-	var he *httpError
-	if errors.As(err, &he) {
-		return he.Status == http.StatusTooManyRequests || he.Status >= 500
-	}
-	return !errors.Is(err, context.Canceled)
-}
-
 // unsent reports a submission fal.ai certainly did not take: refused for load, or never sent.
 // Any other failure may have queued a generation that is billed, so it is not tried again.
 func unsent(err error) bool {
-	var he *httpError
+	var he *hosted.HTTPError
 	if errors.As(err, &he) {
 		return he.Status == http.StatusTooManyRequests || he.Status == http.StatusServiceUnavailable
 	}
-	var op *net.OpError
-	return errors.As(err, &op) && op.Op == "dial"
+	return hosted.NeverSent(err)
 }
 
-// again runs fn until it succeeds, fails for good, or fails `failures` times in a row, waiting
-// longer after each failure.
 func again(ctx context.Context, retryable func(error) bool, fn func() error) error {
-	delay := retryBase
-	for n := 1; ; n++ {
-		err := fn()
-		if err == nil || n >= failures || !retryable(err) || ctx.Err() != nil {
-			return err
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(delay):
-		}
-		delay = min(delay*2, pollMax)
-	}
+	return hosted.Retry{Base: retryBase, Max: pollMax, Tries: failures}.Do(ctx, retryable, fn)
 }
 
 // problemOf pulls a readable message out of fal's error bodies.
@@ -424,7 +369,7 @@ func (p *Provider) load(ctx context.Context) error {
 	return nil
 }
 
-var hosted = "fal.ai"
+var runsOn = "fal.ai"
 
 func (p *Provider) Models(ctx context.Context) ([]engineapi.Model, error) {
 	if err := p.load(ctx); err != nil {
@@ -450,7 +395,7 @@ func (e *entry) model() engineapi.Model {
 		License: engineapi.License{SPDX: "fal.ai " + orDefault(e.License, "terms"), Commercial: e.License == "commercial",
 			Restrictions: []string{}, URL: "https://fal.ai/models/" + e.Endpoint},
 		Params: map[string]any{}, Requires: map[string]any{},
-		Status: "ready", Device: &hosted, RunsOn: &hosted, Fit: "hosted", Rank: rank, Recommended: recommended,
+		Status: "ready", Device: &runsOn, RunsOn: &runsOn, Fit: "hosted", Rank: rank, Recommended: recommended,
 		Price: e.Price, Thumbnail: e.Thumbnail, AdapterVersion: "2",
 		// The endpoint id names the model version, as a weight revision does.
 		Weights: engineapi.Weights{Repo: "fal.ai", Revision: e.Endpoint},
@@ -474,6 +419,9 @@ func orDefault(s, d string) string {
 	}
 	return s
 }
+
+// Starters are the recommended endpoints.
+func (p *Provider) Starters(context.Context) ([]string, error) { return RecommendedIDs(), nil }
 
 // Search lists fal's image-to-3D catalog, as Forja could use each model.
 func (p *Provider) Search(ctx context.Context, query, cursor string) (*engineapi.CatalogPage, error) {
@@ -596,38 +544,10 @@ func (p *Provider) Run(ctx context.Context, req engineapi.RunRequest, events cha
 	if err := p.load(ctx); err != nil {
 		return nil, err
 	}
-	run := &engineapi.Run{ID: "fal-" + randomID(), Status: "succeeded", Stages: map[string]engineapi.StageState{}}
-	produced := map[string]string{}
-	for _, s := range req.Stages {
-		start := time.Now()
-		emit(ctx, events, "stage.started", map[string]any{"stage": s.ID})
-		ref, err := p.runStage(ctx, run.ID, req.Seed, s, produced, events)
-		secs := time.Since(start).Seconds()
-		if err != nil {
-			msg := err.Error()
-			status := "failed"
-			if ctx.Err() != nil {
-				status, msg = "cancelled", "cancelled"
-			}
-			run.Status, run.Error = status, &msg
-			run.Stages[s.ID] = engineapi.StageState{Status: status, Error: &msg, Seconds: &secs}
-			emit(ctx, events, "stage.failed", map[string]any{"stage": s.ID, "error": msg})
-			break
-		}
-		produced[s.ID] = ref
-		out := engineapi.Output{Hash: ref, Kind: "mesh/glb", Preview: true}
-		run.Stages[s.ID] = engineapi.StageState{Status: "succeeded", Outputs: []engineapi.Output{out}, Seconds: &secs}
-		emit(ctx, events, "artifact.ready", map[string]any{"stage": s.ID, "hash": ref, "kind": out.Kind, "preview": true})
-		emit(ctx, events, "stage.finished", map[string]any{"stage": s.ID, "seconds": secs})
-	}
-	return run, nil
-}
-
-func emit(ctx context.Context, events chan<- engineapi.Event, typ string, data map[string]any) {
-	select {
-	case events <- engineapi.Event{Type: typ, Data: data}:
-	case <-ctx.Done():
-	}
+	id := "fal-" + hosted.RandomID()
+	return hosted.Stages(ctx, id, req, events, func(s engineapi.StageSpec, produced map[string]string) (string, error) {
+		return p.runStage(ctx, id, req.Seed, s, produced, events)
+	}), nil
 }
 
 func (p *Provider) runStage(ctx context.Context, runID string, seed int, s engineapi.StageSpec,
@@ -654,7 +574,7 @@ func (p *Provider) runStage(ctx context.Context, runID string, seed int, s engin
 		if id, ok := strings.CutPrefix(in, "stage:"); ok {
 			in = produced[id]
 		}
-		uri, kind, err := p.dataURI(in)
+		input, err := hosted.ReadInput(p.st, in)
 		if err != nil {
 			return "", err
 		}
@@ -663,10 +583,10 @@ func (p *Provider) runStage(ctx context.Context, runID string, seed int, s engin
 			view = s.Views[i]
 		}
 		switch {
-		case kind == "image":
-			images[view] = uri
-		case kind == "mesh" && e.Mesh != "":
-			body[e.Mesh] = uri
+		case input.Kind == "image":
+			images[view] = input.DataURI()
+		case input.Kind == "mesh" && e.Mesh != "":
+			body[e.Mesh] = input.DataURI()
 		}
 	}
 	if images["front"] == "" {
@@ -711,15 +631,15 @@ func (p *Provider) runStage(ctx context.Context, runID string, seed int, s engin
 		}
 		// fal bills a request once its model takes it, and cancels only one still in its queue.
 		if g.started {
-			billed(events, s.ID)
+			hosted.Billed(events, s.ID, nil)
 		}
 		return "", err
 	}
 	// From here the generation is paid for, whatever becomes of its result.
-	billed(events, s.ID)
+	hosted.Billed(events, s.ID, nil)
 	var result map[string]any
 	fetch := func() error { return p.call(ctx, http.MethodGet, sub.ResponseURL, nil, &result) }
-	if err := again(ctx, func(err error) bool { return transient(ctx, err) }, fetch); err != nil {
+	if err := again(ctx, func(err error) bool { return hosted.Transient(ctx, err) }, fetch); err != nil {
 		return "", err
 	}
 	fileURL, _ := dig(result, append(strings.Split(e.Output, "."), "url")...).(string)
@@ -727,15 +647,6 @@ func (p *Provider) runStage(ctx context.Context, runID string, seed int, s engin
 		return "", fmt.Errorf("%s returned no mesh in %s", e.Name, e.Output)
 	}
 	return p.fetchMesh(ctx, fileURL, e.Name)
-}
-
-// billed tells the job runner that fal.ai charged for a stage, even one that then failed or was
-// cancelled. It is sent whatever the context: the runner reads every event until Run returns.
-func billed(events chan<- engineapi.Event, stage string) {
-	select {
-	case events <- engineapi.Event{Type: "stage.billed", Data: map[string]any{"stage": stage}}:
-	case <-time.After(10 * time.Second):
-	}
 }
 
 // ours checks that the addresses fal.ai answered a submission with are on its queue's host:
@@ -790,7 +701,7 @@ func (g *progress) saw(ctx context.Context, st queueStatus) {
 	}
 	if msg != "" && msg != g.last {
 		g.last = msg
-		emit(ctx, g.events, "stage.log", map[string]any{"stage": g.stage, "message": msg})
+		hosted.Emit(ctx, g.events, "stage.log", map[string]any{"stage": g.stage, "message": msg})
 	}
 }
 
@@ -820,7 +731,7 @@ func (p *Provider) wait(ctx context.Context, statusURL string, g *progress) erro
 			}
 		case ctx.Err() != nil:
 			return context.Cause(ctx)
-		case transient(ctx, err) && misses+1 < failures:
+		case hosted.Transient(ctx, err) && misses+1 < failures:
 			misses++
 		default:
 			return err
@@ -897,102 +808,16 @@ func (p *Provider) Cancel(_ context.Context, runID string) error {
 	return nil
 }
 
-// dataURI inlines an artifact for a request, telling an image from a mesh by its bytes.
-func (p *Provider) dataURI(ref string) (string, string, error) {
-	f, err := p.st.Open(ref)
-	if err != nil {
-		return "", "", err
-	}
-	defer f.Close()
-	raw, err := io.ReadAll(f)
-	if err != nil {
-		return "", "", err
-	}
-	kind, mime := sniff(raw)
-	if kind == "" {
-		return "", "", fmt.Errorf("input %s is neither an image nor a GLB", ref)
-	}
-	return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(raw), kind, nil
-}
-
-func sniff(raw []byte) (kind, mime string) {
-	switch {
-	case bytes.HasPrefix(raw, []byte("\x89PNG")):
-		return "image", "image/png"
-	case bytes.HasPrefix(raw, []byte{0xFF, 0xD8, 0xFF}):
-		return "image", "image/jpeg"
-	case len(raw) > 12 && string(raw[:4]) == "RIFF" && string(raw[8:12]) == "WEBP":
-		return "image", "image/webp"
-	case bytes.HasPrefix(raw, []byte("glTF")):
-		return "mesh", "model/gltf-binary"
-	}
-	return "", ""
-}
-
 // fetchMesh downloads a result file into the store, trying again when the transfer fails: the
 // generation is paid for by now. It is a public link, so the key stays home.
 func (p *Provider) fetchMesh(ctx context.Context, fileURL, model string) (string, error) {
 	var ref string
-	err := again(ctx, func(err error) bool { return transient(ctx, err) }, func() error {
+	err := again(ctx, func(err error) bool { return hosted.Transient(ctx, err) }, func() error {
 		var err error
-		ref, err = p.download(ctx, fileURL, model)
+		ref, err = hosted.DownloadMesh(ctx, p.http, p.st, fileURL, model)
 		return err
 	})
 	return ref, err
-}
-
-func (p *Provider) download(ctx context.Context, fileURL, model string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fileURL, nil)
-	if err != nil {
-		return "", permanent{err}
-	}
-	resp, err := p.http.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("downloading the mesh from %s: %w", model, err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode >= 400 {
-		return "", &httpError{resp.StatusCode, fmt.Sprintf("downloading the mesh from %s: %s", model, resp.Status)}
-	}
-	head := make([]byte, 4)
-	n, err := io.ReadFull(resp.Body, head)
-	if err != nil && n < len(head) && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
-		return "", fmt.Errorf("downloading the mesh from %s: %w", model, err)
-	}
-	if string(head[:n]) != "glTF" {
-		return "", permanent{fmt.Errorf("%s returned a file that is not a GLB", model)}
-	}
-	return p.st.Put(&capped{r: io.MultiReader(bytes.NewReader(head[:n]), resp.Body), left: maxMesh, model: model})
-}
-
-// capped fails a download that grows past maxMesh, rather than storing a cut-off mesh.
-type capped struct {
-	r     io.Reader
-	left  int64
-	model string
-}
-
-func (c *capped) Read(b []byte) (int, error) {
-	if c.left <= 0 {
-		if n, err := c.r.Read(make([]byte, 1)); n == 0 && err != nil {
-			return 0, err
-		}
-		return 0, permanent{fmt.Errorf("%s returned a mesh over %d GB", c.model, maxMesh>>30)}
-	}
-	if int64(len(b)) > c.left {
-		b = b[:c.left]
-	}
-	n, err := c.r.Read(b)
-	c.left -= int64(n)
-	return n, err
-}
-
-func randomID() string {
-	b := make([]byte, 6)
-	_, _ = rand.Read(b)
-	return hex.EncodeToString(b)
 }
 
 var _ provider.Provider = (*Provider)(nil)

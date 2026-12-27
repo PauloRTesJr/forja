@@ -47,7 +47,7 @@ It runs open models on **your own GPU**, on **another computer on your network**
 
 🏠 **Local-first.** Open models on your GPU. A laptop or a Mac can borrow the desktop's GPU with a six-digit code.
 
-☁️ **Cloud when you want it.** RunPod, Modal, ComfyUI or fal.ai, with estimates before a job runs and hard spending limits.
+☁️ **Cloud when you want it.** RunPod, Modal, ComfyUI, fal.ai or OpenRouter, with estimates before a job runs and hard spending limits.
 
 📦 **Goes where your game is.** Export to GLB, FBX, OBJ, glTF, USDZ, STL and .blend, open in Blender, or drag straight into another app.
 
@@ -120,7 +120,7 @@ Optional switches per job: match the reference colors, quad remesh and Smart UV 
 | 🖥️ | **This computer** | An NVIDIA GPU, or a Mac's GPU for some stages; each model is marked runnable, runnable with offload, or remote-only for your hardware ([hardware guide](docs/hardware.md)) |
 | 🔗 | **Another computer on your network** | Turn on sharing, type the six-digit code on the other machine ([sharing](docs/sharing.md)) |
 | ☁️ | **A rented GPU** | The engine's Docker image, RunPod serverless and pods, Modal, a ComfyUI bridge ([cloud](docs/cloud.md)) |
-| 🛒 | **A model hub** | fal.ai's hosted models, with a spending budget ([model hubs](docs/hubs.md)) |
+| 🛒 | **A model hub** | Hosted models on fal.ai or OpenRouter, with a spending budget ([model hubs](docs/hubs.md)) |
 
 Routing picks a provider per stage by price or speed, falls back when one is down, and never spends past your limits ([routing](docs/routing.md)).
 
@@ -160,7 +160,7 @@ Forja is **pre-1.0** and works for its author: Windows with an NVIDIA GPU (built
 - Local models: BiRefNet (background removal), TripoSG and Hunyuan3D-2mv (shape), Hunyuan3D-2 Paint (texture). Install them from the app or the CLI; each gets its own Python environment ([models](docs/models.md), [hardware](docs/hardware.md)).
 - Side and back views, and turnaround sheets split into views.
 - A library that exports to GLB, FBX, OBJ, glTF, USDZ, STL and .blend, opens assets in Blender, and drags them into other apps ([library](docs/library.md)).
-- Sharing a GPU with another computer by a six-digit pairing code ([sharing](docs/sharing.md)), and fal.ai's hosted models with a spending budget ([model hubs](docs/hubs.md)).
+- Sharing a GPU with another computer by a six-digit pairing code ([sharing](docs/sharing.md)), and hosted models on fal.ai and OpenRouter with a spending budget ([model hubs](docs/hubs.md)).
 - Rigging a character with UniRig or SkinTokens, with standard humanoid bone names that game engines retarget to, kept through the LODs and the FBX, glTF and .blend exports ([rigging](docs/rigging.md)).
 - Quad remesh and Smart UV Project through Blender, and a bake in MikkTSpace tangents ([remesh and bake](docs/remesh.md)).
 - Rented GPUs: the engine's Docker image, RunPod serverless and pods, Modal, and a ComfyUI bridge ([cloud](docs/cloud.md)); routing by price or speed, estimates before a job runs, an editable price table and hard spending limits ([routing](docs/routing.md)).

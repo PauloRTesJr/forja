@@ -309,10 +309,10 @@ func (r *Runner) watch(ctx context.Context, project string, m *meter, stop conte
 
 // bill records what a paid batch cost, for the spending limits and `forja spend`: each stage's
 // price per generation once the provider ran it (it succeeded, or the provider billed it even
-// so), and its seconds at its rate. The batch's time outside its stages goes on its first stage
+// so), or what the provider said it charged instead, and its seconds at its rate. The batch's time outside its stages goes on its first stage
 // at the provider's rate. What is recorded is no longer owed by the job.
 func (r *Runner) bill(a *active, p provider.Provider, stages []planner.Stage, charges []charge, run *engineapi.Run,
-	billed map[string]bool, wall float64,
+	billed map[string]*float64, wall float64,
 ) {
 	ctx := context.Background()
 	amounts := make([]float64, len(stages))
@@ -322,7 +322,11 @@ func (r *Runner) bill(a *active, p provider.Provider, stages []planner.Stage, ch
 		if run != nil {
 			st = run.Stages[s.ID]
 		}
-		if charges[i].PerCall > 0 && (st.Status == "succeeded" || billed[s.ID]) {
+		charged, paid := billed[s.ID]
+		switch {
+		case charged != nil:
+			amounts[i] += *charged
+		case charges[i].PerCall > 0 && (st.Status == "succeeded" || paid):
 			amounts[i] += charges[i].PerCall
 		}
 		if st.Seconds != nil {

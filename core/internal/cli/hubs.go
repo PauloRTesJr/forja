@@ -16,7 +16,7 @@ import (
 func (a *app) hubsCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "hubs",
-		Short: "Connect model hubs such as fal.ai, browse their catalogs and choose models",
+		Short: "Connect model hubs (fal.ai, OpenRouter), browse their catalogs and choose models",
 		Long: "A model hub runs hosted models for a fee, with your API key. Hosted models run only when a\n" +
 			"stage is pinned to them (forja models pin), and the budget limits in config.toml apply.",
 	}
@@ -46,9 +46,12 @@ func (a *app) hubsCmd() *cobra.Command {
 
 	cmd.AddCommand(calls(&cobra.Command{
 		Use:   "connect <hub>",
-		Short: "Connect a hub with its API key, read from stdin (fal is the one hub so far)",
-		Long: "Reads the API key from stdin, tests it, keeps it in the OS keychain and adds Forja's\n" +
-			"recommended models. For example: forja hubs connect fal < fal-key.txt",
+		Short: "Connect a hub (fal or openrouter) with its API key, read from stdin",
+		Long: "Reads the API key from stdin, tests it, keeps it in the OS keychain and adds the\n" +
+			"models it starts with: Forja's recommended ones on fal.ai, every image-to-3D model Forja\n" +
+			"can use on OpenRouter. For example:\n" +
+			"  forja hubs connect fal < fal-key.txt\n" +
+			"  forja hubs connect openrouter < openrouter-key.txt",
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			key, err := a.readSecret("API key")
@@ -65,7 +68,7 @@ func (a *app) hubsCmd() *cobra.Command {
 				return err
 			}
 			a.print(added, func() {
-				a.printf("Connected %s as %s, with Forja's recommended models.\n", added.Label, added.ID)
+				a.printf("Connected %s as %s, with the models it starts with.\n", added.Label, added.ID)
 				a.printf("Browse more: forja hubs search %s <words>\n", added.ID)
 			})
 			return nil
