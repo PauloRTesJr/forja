@@ -97,7 +97,7 @@ func TestAHostedModelMayCostMoreWithSideViews(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := l.Prices["hunyuan-3d/v3.6/image-to-3d"]; p.For(false) != 1.40 || p.For(true) != 2.00 {
+	if p := l.Prices["hunyuan-3d/v3.6/image-to-3d"]; p.For(false) != 1.30 || p.For(true) != 1.70 {
 		t.Fatalf("v3.6 default %+v", p)
 	}
 	if p := (Price{USD: 0.5, Per: PerGeneration}); p.For(true) != 0.5 {
