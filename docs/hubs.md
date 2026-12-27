@@ -15,7 +15,7 @@ forja hubs connect fal < fal-key.txt
 forja hubs ls
 ```
 
-Forja tests the key, keeps it in the OS keychain and adds the [current recommendations](../core/internal/config/catalog.json). These include Meshy 7.5, Tripo H3.5, Hunyuan 3D v3.6 and Hyper3D Low Poly.
+Forja tests the key, keeps it in the OS keychain and adds the [current recommendations](../core/internal/config/catalog.json). These include Meshy 7.5, Seed3D 3.0, Tripo H3.5, Hunyuan 3D v3.6 and Hyper3D Low Poly.
 
 Already connected? [Update the catalog](models.md#refresh-the-model-catalog), then open the fal.ai hub to add the models you want. Updating keeps your current selection, stage pins and custom prices. From the CLI, run `forja models update-catalog` and then `forja hubs search fal` to see the new recommendations first.
 

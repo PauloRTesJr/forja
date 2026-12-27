@@ -43,7 +43,7 @@ Keep `version` at 1. The whole document is limited to 1 MiB. The core checks the
 
 - `fal` lists supported endpoint IDs and positive ranks. Add only endpoints that map to a Forja stage. A new connection starts with this list. Existing connections keep their choices and see new recommendations first when browsing.
 - `prices` supplies default USD rates per `generation`, `second` or `hour`. Use `views_usd` for the price of a generation with side views. User settings have priority.
-- `local` sets each bundled model's `rank` and optionally `name`, `description`, `vram_gb`, `disk_gb` and `defaults`. Values must fit the adapter's parameter definitions. Omitted bundled models keep their original settings.
+- `local` sets each bundled model's `rank` and optionally `name`, `description`, `vram_gb`, `disk_gb` and `defaults`. Values must fit the adapter's parameter definitions. Omitted bundled models keep their original settings. Do not list a model that released engines lack: they refuse the whole update over an ID they do not know, and `main` reaches them at once. Leave it out, so its manifest's rank applies, and name it in `UNLISTED` in `engine/tests/test_model_updates.py`.
 
 To offer a local variant, add a row like this to `local`.
 

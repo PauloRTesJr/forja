@@ -1,4 +1,4 @@
-"""TRELLIS.2 and Pixal3D adapter glue, tested against fake upstream modules.
+"""TRELLIS.2, Pixal3D and Direct3D-V3 adapter glue, tested against fake upstream modules.
 
 The real pipelines need CUDA, compiled extensions and tens of gigabytes of weights; these tests
 pin down what Forja owns around them: building from local files only, the steps of upstream's
@@ -574,6 +574,203 @@ def test_pixal3d_mv_places_each_view_and_frames_them_alike(tmp_path, pixal):
 
 
 # --- install ------------------------------------------------------------------------------
+
+
+# --- Direct3D-V3 --------------------------------------------------------------------------
+
+
+class Denoiser:
+    """A torch module as the adapter uses one: hooks before each call, and where it is."""
+
+    def __init__(self, name):
+        self.name, self.hooks, self.device = name, [], "cpu"
+
+    def register_forward_pre_hook(self, hook):
+        self.hooks.append(hook)
+        return types.SimpleNamespace(remove=lambda: self.hooks.remove(hook))
+
+    def to(self, device):
+        self.device = device
+
+    def cpu(self):
+        self.device = "cpu"
+
+    def __call__(self):
+        for hook in list(self.hooks):
+            hook(self, ())
+
+
+@pytest.fixture
+def direct3d(monkeypatch, torch, tmp_path):
+    log = {}
+    torch.device = lambda *a: ":".join(map(str, a))
+    torch.cuda.current_device = lambda: 0
+
+    class Pipeline:
+        """Upstream's pipeline in outline: what its constructor loads and the order it samples in."""
+
+        def __init__(self, repo, *, image_encoder, torch_dtype, revision, local_files_only, stages):
+            assert local_files_only and torch_dtype is None
+            self._stages, self.encoder = stages, image_encoder
+            index = self._read_config("model_index.json")
+            self._denoisers = {s: ({}, Denoiser(index[f"shape_transformers_{s}"])) for s in stages}
+            painter = index.get("texture_transformers_1024")
+            self._texture_stage = ({}, Denoiser(painter)) if painter else None
+            log["pipe"] = self
+
+        def _read_config(self, filename):
+            shapes = {f"shape_transformers_{r}": f"shape {r}" for r in (512, 1024, 1536)}
+            return {**shapes, "texture_transformers_1024": "paint"}
+
+        def remove_background(self, image):
+            raise AssertionError("upstream would download BiRefNet")
+
+        def __call__(self, image, coarse, *, resolution, on_sampling_step, **kw):
+            log["shape"] = dict(image=image, coarse=coarse, resolution=resolution, **kw)
+            log["on_gpu"] = []
+            assert resolution in self._stages and kw["background_removed"]
+            for stage in [s for s in self._stages if s <= resolution]:
+                steps = kw["num_inference_steps"]
+                on_sampling_step(stage, 0, steps)
+                self._generate_stage("v", "f", "p", stage, {"steps": steps}, None, None, 1, on_sampling_step)
+            return trimesh.creation.box((1.0, 2.0, 0.5))
+
+        def _generate_stage(self, v, f, p, stage, sampling, generator, threshold, tokens, on_step):
+            log["on_gpu"].append({s: d.device for s, (_, d) in self._denoisers.items()})
+            for i in range(sampling["steps"]):
+                on_step(stage, i + 1, sampling["steps"])
+
+        def texture_mesh(self, image, mesh, *, texture_size, num_inference_steps, **kw):
+            log["paint"] = dict(image=self.remove_background(image), bounds=mesh.bounds, **kw)
+            log["painter_on"] = self._texture_stage[1].device
+            for _ in range(num_inference_steps + 2):  # guidance adds a call to some steps
+                self._texture_stage[1]()
+            out = mesh_ops.unwrap(mesh)
+            out.visual.material = trimesh.visual.material.PBRMaterial(
+                baseColorTexture=Image.new("RGB", (texture_size,) * 2, (10, 200, 30)), roughnessFactor=1.0
+            )
+            return out
+
+    class VecShape:
+        def __init__(self, repo):
+            self.repo, self.dit, self.vision = repo, Denoiser("dit"), {"model": "facebook/dinov2", "size": 1}
+
+        @classmethod
+        def from_pretrained(cls, repo, *, local_files_only):
+            assert local_files_only
+            log["vecshape"] = cls(repo)
+            return log["vecshape"]
+
+        def to(self, device):
+            return self
+
+        def __call__(self, image, *, num_inference_steps, seed):
+            log["coarse"] = dict(steps=num_inference_steps, seed=seed)
+            for _ in range(num_inference_steps):
+                self.dit()
+            box = trimesh.creation.box()
+            return types.SimpleNamespace(vertices=box.vertices, faces=box.faces)
+
+    install_module(monkeypatch, "direct3d", Direct3DV3Pipeline=Pipeline)
+    install_module(monkeypatch, "vecshape", VecShapePipeline=VecShape)
+    return log, tmp_path / "w"
+
+
+def direct3d_model(cls, weights, offload=False):
+    a = cls()
+    a.weights_dir, a.offload = weights, offload
+    a.load(Device.CUDA)
+    return a
+
+
+def test_direct3d3_shape_loads_local_files_without_the_paint_model(direct3d):
+    from forja_direct3d3 import Direct3DShape
+
+    log, weights = direct3d
+    direct3d_model(Direct3DShape, weights)
+    pipe = log["pipe"]
+    assert list(pipe._denoisers) == [512, 1024, 1536] and pipe._texture_stage is None
+    assert pipe.encoder == str(weights / "dinov3")
+    assert log["vecshape"].repo == str(weights / "vecshape")
+    assert log["vecshape"].vision == {"model": str(weights / "dinov2"), "size": 1}
+    # Upstream's `to` would move every denoiser at once.
+    assert pipe.device == "cuda:0" and {d.device for _, d in pipe._denoisers.values()} == {"cpu"}
+
+
+def test_direct3d3_shape_refines_a_coarse_mesh_one_denoiser_at_a_time(tmp_path, direct3d):
+    from forja_direct3d3 import Direct3DShape
+
+    log, weights = direct3d
+    a = direct3d_model(Direct3DShape, weights)
+    seen = []
+    inputs = [(subject(tmp_path), ArtifactKind.IMAGE_PNG)]
+    c = ctx(tmp_path, StageType.SHAPE, inputs, steps=4, coarse_steps=10, yaw_degrees=90)
+    c.progress = lambda i, n: seen.append((i, n))
+    out = a.run(c)
+    assert log["coarse"] == {"steps": 10, "seed": 7}
+    run = log["shape"]
+    assert (run["resolution"], run["seed"], run["max_tokens"]) == (1024, 7, 180_000)
+    assert run["image"].mode == "RGBA" and len(run["coarse"].faces) == 12
+    assert log["on_gpu"] == [
+        {512: "cuda:0", 1024: "cpu", 1536: "cpu"},
+        {512: "cpu", 1024: "cuda:0", 1536: "cpu"},
+    ]
+    assert {d.device for _, d in a.pipe._denoisers.values()} == {"cpu"}
+    done = [i for i, _ in seen]
+    assert done == sorted(done) and {n for _, n in seen} == {19} and seen[-1] == (19, 19)
+    assert out[0].preview and mesh_ops.load(out[0].path).extents == pytest.approx([0.5, 2.0, 1.0])
+    assert not a.vecshape.dit.hooks
+
+    with pytest.raises(ValueError, match="resolution"):
+        a.run(ctx(tmp_path, StageType.SHAPE, inputs, resolution=2048))
+    c.cancelled = lambda: True
+    with pytest.raises(Cancelled):
+        a.run(c)
+    assert not a.vecshape.dit.hooks
+
+
+def test_direct3d3_shape_offloaded_takes_fewer_tokens_and_skips_the_last_stage(tmp_path, direct3d):
+    from forja_direct3d3 import OFFLOAD_TOKENS, Direct3DShape
+
+    log, weights = direct3d
+    a = direct3d_model(Direct3DShape, weights, offload=True)
+    assert list(log["pipe"]._denoisers) == [512, 1024]
+    a.run(ctx(tmp_path, StageType.SHAPE, [(subject(tmp_path), ArtifactKind.IMAGE_PNG)], resolution=1536))
+    assert (log["shape"]["resolution"], log["shape"]["max_tokens"]) == (1024, OFFLOAD_TOKENS)
+
+
+def test_direct3d3_paints_in_place_and_undoes_its_turn(tmp_path, direct3d):
+    from forja_direct3d3 import Direct3DTexture
+
+    log, weights = direct3d
+    a = direct3d_model(Direct3DTexture, weights)
+    assert not a.pipe._denoisers
+    box = trimesh.creation.box((1.0, 2.0, 0.5))
+    box.apply_translation([3.0, 0, 0])
+    source = mesh_ops.save(box, tmp_path / "low.glb")
+    # Opaque, so upstream would look for a background to remove.
+    image = tmp_path / "opaque.png"
+    Image.new("RGB", (64, 64), (9, 9, 9)).save(image)
+    seen = []
+    inputs = [(source, ArtifactKind.MESH_GLB), (image, ArtifactKind.IMAGE_PNG)]
+    c = ctx(tmp_path, StageType.TEXTURE, inputs, steps=4, yaw_degrees=90)
+    c.progress = lambda i, n: seen.append((i, n))
+    out = a.run(c)
+    turned = log["paint"]["bounds"]
+    assert np.allclose(turned[1] - turned[0], [0.5, 2.0, 1.0]) and log["paint"]["seed"] == 7
+    assert log["painter_on"] == "cuda:0" and a.pipe._texture_stage[1].device == "cpu"
+    assert seen == [(i, 9) for i in range(6)] + [(9, 9)]
+    mesh = mesh_ops.load(out[0].path)
+    assert np.allclose(mesh.bounds, box.bounds, atol=1e-6)
+    material = mesh.visual.material
+    assert material.baseColorTexture.size == (2048, 2048)
+    assert material.baseColorTexture.convert("RGB").getpixel((0, 0)) == (10, 200, 30)
+    assert (material.roughnessFactor, material.metallicFactor) == (0.8, 0.0)
+
+    clear = tmp_path / "clear.png"
+    Image.new("RGBA", (8, 8)).save(clear)
+    with pytest.raises(ValueError, match="no subject"):
+        a.run(ctx(tmp_path, StageType.TEXTURE, [inputs[0], (clear, ArtifactKind.IMAGE_PNG)]))
 
 
 def test_pixal3d_install_builds_without_deps_where_asked_and_puts_naf_on_the_path(tmp_path, monkeypatch):
