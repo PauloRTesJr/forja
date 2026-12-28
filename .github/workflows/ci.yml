@@ -1,5 +1,9 @@
 # Every push to main and every pull request, on GitHub-hosted runners (spec, section 15).
 # GPU work runs elsewhere: gpu-nightly.yml and bench-gate.yml, on the maintainer's own runner.
+#
+# macOS joins only when started by hand: GitHub often has no macOS runner to give and cancels the
+# job after 15 minutes, which failed runs whose code was fine. release.yml runs the same checks
+# on macOS before it packages the app, so no release skips them (decision 57).
 name: CI
 
 on:
@@ -29,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -86,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:

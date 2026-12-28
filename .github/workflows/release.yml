@@ -126,7 +126,15 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
-          python: "false"
+          python: ${{ runner.os == 'macOS' }}
+      # ci.yml leaves macOS out (decision 57). Testing here uses the runner packaging needs anyway.
+      - if: runner.os == 'macOS'
+        name: Checks CI does not run on macOS
+        run: |
+          make check
+          make integration
+        env:
+          FORJA_E2E_OUT: ${{ runner.temp }}/e2e
       - name: Package
         env:
           VERSION: ${{ needs.meta.outputs.version }}

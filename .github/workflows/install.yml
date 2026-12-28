@@ -1,15 +1,27 @@
-# Fresh engine bootstraps, weekly and on demand (spec, section 15: Install), the way a user's
-# first install runs: the forja CLI asks the engine to build a model family's environment with
-# uv, fetch its pinned weights and smoke-test it, then generates with it.
+# Fresh engine bootstraps, when what an install uses changes on main and on demand (spec, section
+# 15: Install; decision 57), the way a user's first install runs: the forja CLI asks the engine to
+# build a model family's environment with uv, fetch its pinned weights and smoke-test it, then
+# generates with it.
 #
-# cpu: hosted runners, the CPU lane (BiRefNet lite, the one family with one), on all three OS.
+# cpu: hosted runners, the CPU lane (BiRefNet lite, the one family with one), on Linux and
+# Windows; also on macOS when started by hand (ci.yml says why).
 # cuda: the maintainer's GPU runner, every CUDA family built from nothing (compiled extensions
 # included) without weights, which gpu-nightly.yml keeps. Same guards as gpu-nightly.yml.
 name: Install
 
 on:
-  schedule:
-    - cron: "41 4 * * 1"
+  push:
+    branches: [main]
+    paths:
+      - "engine/families/**"
+      - "engine/src/forja_engine/manifests/**"
+      - "engine/src/forja_engine/checks.py"
+      - "engine/src/forja_engine/families.py"
+      - "engine/src/forja_engine/fetch.py"
+      - "engine/src/forja_engine/install.py"
+      - "engine/src/forja_engine/toolchain.py"
+      - "scripts/e2e.sh"
+      - ".github/workflows/install.yml"
   workflow_dispatch:
 
 permissions:
@@ -28,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
