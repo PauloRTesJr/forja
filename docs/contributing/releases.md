@@ -61,7 +61,7 @@ Commits are grouped as Features (`feat`), Fixes (`fix`), Performance (`perf`), R
 1. **Checks the version**: the tag must equal `VERSION`, and every file must carry it.
 2. **GPU gates**, stable releases only: `gpu-nightly.yml` and `bench-gate.yml` must each have a successful run on the tagged commit. A repository without the GPU runner (`FORJA_GPU_RUNNER` not `true`) releases without them, with a warning.
 3. **Core**: `make core-all` with the release version.
-4. **Desktop**: `make dist` on Windows, macOS and Linux runners, signing with the secrets below when they exist.
+4. **Desktop**: `make dist` on Windows, macOS and Linux runners, signing with the secrets below when they exist. On macOS, `make check` and `make integration` run first, since CI leaves macOS out ([below](#macos-in-ci)).
 5. **Engine images**: `docker/engine/Dockerfile` for `cu124` and `cpu`, pushed to the GitHub Container Registry as `ghcr.io/<owner>/forja-engine:<version>-<cuda line>`, and as `latest-<cuda line>` for a stable release or `beta-<cuda line>` for a prerelease. Each image gets a build provenance attestation, pushed to the registry with it.
 6. **Publish**: for a stable release, the benchmark gate's results (`bench-results.tar.gz`), which become the next baseline ([benchmarks](../bench.md#the-ci-gate)); a `SHA256SUMS` file over every file; a build provenance attestation for every file it lists; release notes from `make notes`; then the GitHub Release, created from the existing tag.
 
@@ -86,14 +86,24 @@ Repository secrets, read by name. Each is optional: without a platform's secrets
 
 | Workflow | Runs on | When | What |
 |---|---|---|---|
-| `ci.yml` | GitHub-hosted | Pushes to `main`, pull requests, by hand | `make check` and `pnpm build` on Ubuntu, Windows and macOS; `make core-all`; versions, the scripts' lint, `make licenses` and actionlint; except on pushes, also `make integration` (a GLB end to end with the stub models) on all three OSes and the benchmark smoke test with the stub suite |
+| `ci.yml` | GitHub-hosted | Pushes to `main`, pull requests, by hand | `make check` and `pnpm build` on Ubuntu and Windows, and on macOS when started by hand; `make core-all`; versions, the scripts' lint, `make licenses` and actionlint; except on pushes, also `make integration` (a GLB end to end with the stub models) on the same systems and the benchmark smoke test with the stub suite |
 | `gpu-nightly.yml` | The GPU runner | Daily at 03:17 UTC, `v*` tags, by hand | Installs the real models and generates the engine's chest fixture and any reference images, with a fresh library and store every run |
 | `bench-gate.yml` | The GPU runner | `v*-rc*` tags, by hand | The [benchmark gate](../bench.md#the-ci-gate) |
-| `install.yml` | GitHub-hosted, and the GPU runner | Mondays at 04:41 UTC, by hand | A first install as a user's runs: BiRefNet lite on the CPU lane on Ubuntu, Windows and macOS, then a job with it; on the GPU runner, every CUDA family built from nothing, without weights |
+| `install.yml` | GitHub-hosted, and the GPU runner | Pushes to `main` that change a model family, a manifest or the installer, by hand | A first install as a user's runs: BiRefNet lite on the CPU lane on Ubuntu and Windows, and on macOS when started by hand, then a job with it; on the GPU runner, every CUDA family built from nothing, without weights |
 | `apple-silicon.yml` | The maintainer's Mac | By hand | MPS tests and Hunyuan3D-2mv on the Apple GPU ([macOS](../macos.md#the-apple-silicon-workflow)) |
 | `release.yml` | GitHub-hosted | Version tags | [Above](#what-the-release-workflow-does) |
 
 Every workflow pins its actions by commit. `.github/actions/setup` installs the toolchains at the versions the repository pins (Go from `core/go.mod`, uv at the version the action names, Node and pnpm from `apps/desktop`) and the dependencies from the lockfiles, with caches; a job turns parts off with its `go`, `python` and `node` inputs.
+
+### macOS in CI
+
+GitHub often has no macOS runner to give and cancels the job after 15 minutes without running a step, so pull requests and pushes test Ubuntu and Windows only ([decision 57](../decisions.md)). The release workflow tests macOS before it packages the app. To find a macOS problem earlier, run `make check` and `make integration` on a Mac, or start `ci.yml` by hand on the branch:
+
+```sh
+gh workflow run ci.yml --ref <branch>
+```
+
+If a release's macOS job is cancelled without a runner, re-run the failed jobs (`gh run rerun <run id> --failed`); the GitHub Release is not created until it passes, though the engine images may already be pushed.
 
 ### Self-hosted runners
 
