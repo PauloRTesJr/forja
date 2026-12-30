@@ -18,7 +18,7 @@ For the conformance suite (`engine/sdk/src/forja_sdk/conformance.py` and `sample
 
 ## 2. The engine
 
-- **Built-in**: a class in `engine/src/forja_engine/adapters/builtin.py`, registered in `BUILTINS`, with `version = "1"`. `GET /v1/info` reports it under `stages`. Bump it, with a comment saying what changed (`# 2: floaters are dropped by face mask ...`), when the output changes for the same inputs, params and seed: a new algorithm, a fixed bug that changes results, a new default for a parameter read with `ctx.params.get(name, default)`. Keep it deterministic, and report progress and check cancellation if it takes more than a moment.
+- **Built-in**: a class in `engine/src/forja_engine/adapters/builtin.py`, registered in `BUILTINS`, with `version = "1"`. `GET /v1/info` reports it under `stages`. Bump it, with a comment saying what changed (`# 2: floaters are dropped by face mask ...`), when the output changes for the same inputs, params and seed: a new algorithm, a fixed bug that changes results, a new default for a parameter read with `ctx.params.get(name, default)`. Keep it deterministic. It needs no cancellation checks: a cancel ends the process it runs in.
 - **Model**: nothing in the engine; a model's manifest lists the type in `tasks`.
 
 An engine now accepts a `use` value older engines reject: raise the engine API's minor version, in `engine/src/forja_engine/api/version.py` and `core/internal/engineapi/version.go` together.

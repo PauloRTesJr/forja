@@ -14,11 +14,13 @@ func defaults(c *ModelCatalog) map[string]any {
 			"idle_unload_minutes": int64(15),
 			"vram_reserve_gb":     1.0,
 			// Offline beats speed when they conflict (docs/decisions.md, decision 5).
-			"fit_mode":      "fit-first",
-			"fairness_cap":  int64(8),
-			"start_timeout": "60s",
-			"share":         false,
-			"share_port":    int64(7861),
+			"fit_mode":     "fit-first",
+			"fairness_cap": int64(8),
+			// Longer than any stage should need; it ends one that hangs.
+			"cpu_stage_limit_minutes": int64(60),
+			"start_timeout":           "60s",
+			"share":                   false,
+			"share_port":              int64(7861),
 		},
 		"routing": map[string]any{
 			"policy":              "prefer-local",

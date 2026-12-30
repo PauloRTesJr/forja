@@ -25,6 +25,7 @@ import (
 const (
 	fakeEngineEnv = "FORJA_TEST_FAKE_ENGINE"
 	fakeStartsEnv = "FORJA_TEST_FAKE_ENGINE_STARTS"
+	fakeArgsEnv   = "FORJA_TEST_FAKE_ENGINE_ARGS"
 )
 
 func TestMain(m *testing.M) {
@@ -56,6 +57,11 @@ func fakeEngine(mode string) {
 	}
 	fmt.Fprintln(f, port)
 	f.Close()
+	if path := os.Getenv(fakeArgsEnv); path != "" {
+		if err := os.WriteFile(path, []byte(strings.Join(os.Args[1:], " ")), 0o644); err != nil {
+			os.Exit(9)
+		}
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/die", func(http.ResponseWriter, *http.Request) { os.Exit(7) })
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") })
@@ -180,6 +186,31 @@ func TestTheEngineGetsTheCatalogAndOptionalBlenderPath(t *testing.T) {
 	cfg.Blender.Path = "/opt/blender/blender"
 	if env := Env(cfg); !slices.Equal(env, []string{"FORJA_BLENDER=/opt/blender/blender", catalog}) {
 		t.Fatalf("env %v", env)
+	}
+}
+
+func TestTheCPUStageLimitIsOnlyPassedWhenChanged(t *testing.T) {
+	for _, tc := range []struct {
+		limit int64
+		want  bool
+	}{{defaultCPUStageLimit(), false}, {90, true}, {0, true}} {
+		args := filepath.Join(t.TempDir(), "args")
+		t.Setenv(fakeArgsEnv, args)
+		f := newFake(t, "serve", "10s")
+		cfg, _ := f.m.load()
+		cfg.Engine.CPUStageLimitMinutes = tc.limit
+		if _, _, err := f.m.Endpoint(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := os.ReadFile(args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		flag := fmt.Sprintf("--cpu-stage-limit-minutes %d", tc.limit)
+		if got := strings.Contains(string(raw), flag); got != tc.want || strings.Contains(string(raw), "cpu-stage") != tc.want {
+			t.Errorf("limit %d: started with %q", tc.limit, raw)
+		}
+		f.m.Stop()
 	}
 }
 

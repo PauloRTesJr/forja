@@ -257,6 +257,12 @@ func findRepoEngine() string {
 	return ""
 }
 
+func defaultCPUStageLimit() int64 {
+	engine, _ := config.Defaults()["engine"].(map[string]any)
+	limit, _ := engine["cpu_stage_limit_minutes"].(int64)
+	return limit
+}
+
 // start runs the engine and waits until it listens. ctx is the manager's own: it ends when
 // Stop or Close calls the start off.
 func (m *Manager) start(ctx context.Context) (*process, error) {
@@ -276,6 +282,11 @@ func (m *Manager) start(ctx context.Context) (*process, error) {
 		"--idle-unload-minutes", strconv.FormatInt(cfg.Engine.IdleUnloadMinutes, 10),
 		"--log-level", "warning",
 	)
+	// Only when changed: an engine installed before this setting does not know the flag, and
+	// would not start with it.
+	if limit := cfg.Engine.CPUStageLimitMinutes; limit != defaultCPUStageLimit() {
+		args = append(args, "--cpu-stage-limit-minutes", strconv.FormatInt(limit, 10))
+	}
 	for _, d := range cfg.Engine.ManifestDirs {
 		// Absolute, since the engine runs in the data folder, not where the core was started.
 		if abs, err := filepath.Abs(d); err == nil {

@@ -2,8 +2,8 @@
 
 - Model stages go to one serial lane per device. Among ready stages the lane prefers
   interactive work, then the model already loaded (affinity), capped by a fairness limit.
-- Built-in CPU stages go to a process pool, so one job's UV unwrap overlaps the next job's
-  shape stage and the GIL never stalls the API.
+- Built-in CPU stages go to processes of their own (cpupool.py), so one job's UV unwrap overlaps
+  the next job's shape stage and the GIL never stalls the API.
 """
 
 from __future__ import annotations
@@ -12,16 +12,17 @@ import asyncio
 import itertools
 import logging
 import os
+import tempfile
 import time
 import traceback
 from collections.abc import Callable
-from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass, field
 from typing import Any
 
 from forja_engine import gpumem
 from forja_engine.adapters.builtin import BUILTINS
+from forja_engine.cpupool import CpuPool, Overran
 from forja_engine.metrics import Sampler, rss_of
 from forja_engine.registry import Manifest, instantiate, wrong_os
 from forja_engine.sdk import Cancelled, StageContext, StageType
@@ -63,8 +64,15 @@ class LaneStats:
     swaps: int = 0
 
 
+def _import_builtins() -> None:
+    """Called in a CPU process as the engine starts: reaching this module loads what the built-in
+    stages need, so the first one does not wait for it."""
+
+
 def _run_builtin(task: str, ctx_json: dict[str, Any], measure: bool = False) -> dict[str, Any]:
     ctx = ctx_from_json(ctx_json)
+    # A stopped stage cannot remove its own temporary files; its run removes this folder.
+    tempfile.tempdir = str(ctx.out_dir)
     with Sampler(rss_of(os.getpid()) if measure else None) as sampler:
         started = time.perf_counter()
         try:
@@ -74,6 +82,8 @@ def _run_builtin(task: str, ctx_json: dict[str, Any], measure: bool = False) -> 
                 traceback.print_exc()  # to the engine's log; the person gets the sentence
                 raise ValueError(problem) from None
             raise
+        finally:
+            tempfile.tempdir = None
         seconds = time.perf_counter() - started
     return {
         "type": "result",
@@ -345,10 +355,12 @@ class Scheduler:
         fairness_cap: int = 8,
         cpu_workers: int | None = None,
         in_process: bool = False,
+        cpu_stage_seconds: float = 0,
     ) -> None:
         """`devices` maps device id ("cuda:0", "mps", "cpu") to its model budget in bytes.
 
         `in_process` runs model adapters inside the supervisor; only for tests and debugging.
+        `cpu_stage_seconds` is how long a built-in CPU stage may run; 0 means no limit.
         """
         self.workers = WorkerPool()
         self.lanes = {
@@ -363,20 +375,26 @@ class Scheduler:
             )
             for dev, budget in devices.items()
         }
-        self._cpu_workers = cpu_workers or max(1, (os.cpu_count() or 2) - 1)
-        self.pool = ProcessPoolExecutor(max_workers=self._cpu_workers)
+        self.pool = CpuPool(cpu_workers or max(1, (os.cpu_count() or 2) - 1))
+        self._cpu_stage_seconds = cpu_stage_seconds
         self._seq = itertools.count()
-        self._cpu_running: dict[str, asyncio.Future[Any]] = {}
+        self._cpu_running: dict[str, asyncio.Task[Any]] = {}
+        self._warming: asyncio.Task[None] | None = None
 
     def start(self) -> None:
+        self._warming = asyncio.create_task(self.pool.run(_import_builtins))
         for lane in self.lanes.values():
             lane.start()
 
     async def stop(self) -> None:
         for lane in self.lanes.values():
             await lane.stop()
+        if self._warming:
+            self._warming.cancel()
+        for work in self._cpu_running.values():
+            work.cancel()  # or its process, ended below, would count as a crash to try again
         await self.workers.stop_all()
-        self.pool.shutdown(wait=False, cancel_futures=True)
+        self.pool.shutdown()
 
     async def release(self, family: str) -> None:
         """Unloads a family's models and stops its worker, so its environment can change on disk
@@ -433,31 +451,38 @@ class Scheduler:
         return await item.future
 
     async def _in_pool(self, key: str, ctx: StageContext, measure: bool) -> dict[str, Any]:
-        """Runs a built-in stage in the process pool.
+        """Runs a built-in stage in a process of the CPU pool.
 
-        A pool process that dies (a crash in native code, the OS short of memory) breaks the
-        whole pool: every stage in it fails, and so would every later one. The pool is replaced
-        and the stage tried once more, since it may only have shared the pool with the one that
-        died.
+        One whose process dies (a crash in native code, the OS short of memory) is tried once
+        more; one that ran out of time would only do so again.
         """
-        loop = asyncio.get_running_loop()
+        limit = self._cpu_stage_seconds
         for attempt in (1, 2):
-            pool = self.pool
+            work = asyncio.create_task(
+                self.pool.run(_run_builtin, str(ctx.task), ctx_to_json(ctx), measure, limit=limit or None)
+            )
+            self._cpu_running[key] = work
             try:
-                fut = loop.run_in_executor(pool, _run_builtin, str(ctx.task), ctx_to_json(ctx), measure)
-                self._cpu_running[key] = fut
-                return await fut
+                return await work
             except BrokenProcessPool:
-                if self.pool is pool:
-                    pool.shutdown(wait=False, cancel_futures=True)
-                    self.pool = ProcessPoolExecutor(max_workers=self._cpu_workers)
                 if attempt == 2:
                     raise StageFailed(
                         f"the process running {ctx.task} stopped unexpectedly, twice: it crashed, or the "
                         "computer ran short of memory",
                         cancelled=False,
                     ) from None
-                log.warning("the process pool broke while %s ran; trying it once more", key)
+                log.warning("the process running %s died; trying it once more", key)
+            except Overran:
+                raise StageFailed(
+                    f"{ctx.task} was stopped after {limit / 60:g} minutes, the most a step on the "
+                    "processor may take (engine.cpu_stage_limit_minutes)",
+                    cancelled=False,
+                ) from None
+            except asyncio.CancelledError:
+                caller = asyncio.current_task()
+                if caller is not None and caller.cancelling():
+                    raise
+                raise StageFailed("cancelled", cancelled=True) from None
             finally:
                 self._cpu_running.pop(key, None)
         raise AssertionError("unreachable")
@@ -466,9 +491,8 @@ class Scheduler:
         for lane in self.lanes.values():
             if await lane.cancel(key):
                 return
-        fut = self._cpu_running.get(key)
-        if fut:
-            fut.cancel()
+        if work := self._cpu_running.get(key):
+            work.cancel()
 
     async def unload_all(self) -> None:
         for lane in self.lanes.values():

@@ -28,6 +28,12 @@ def main(argv: list[str] | None = None) -> None:
     serve.add_argument(
         "--idle-unload-minutes", type=_minutes, default=15, help="0 keeps models loaded until asked"
     )
+    serve.add_argument(
+        "--cpu-stage-limit-minutes",
+        type=_minutes,
+        default=60,
+        help="stop a built-in CPU stage that runs longer; 0 never does",
+    )
     serve.add_argument("--tls-cert", type=Path)
     serve.add_argument("--tls-key", type=Path)
     serve.add_argument("--log-level", default="info")
@@ -83,6 +89,7 @@ def main(argv: list[str] | None = None) -> None:
         fit_mode=FitMode(args.fit_mode),
         vram_reserve_bytes=int(args.vram_reserve_gb * (1 << 30)),
         idle_unload_seconds=args.idle_unload_minutes * 60,
+        cpu_stage_seconds=args.cpu_stage_limit_minutes * 60,
         manifest_dirs=args.manifests,
         envs_dir=args.envs,
         models_dir=args.models,
