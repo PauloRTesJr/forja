@@ -86,6 +86,34 @@ def test_cleanup_keeps_the_texture_of_a_mesh_with_floaters(tmp_path):
     assert bake.has_color(clean)
 
 
+def test_cleanup_keeps_small_parts_set_on_the_body_and_drops_loose_ones():
+    """Eyes and buttons are under 1% of a character's surface, as loose specks are."""
+    head = trimesh.creation.icosphere(subdivisions=3)
+    eye = trimesh.creation.icosphere(subdivisions=2, radius=0.05)
+    eyes = [eye.copy().apply_translation([x, 0, 0.98]) for x in (-0.15, 0.15)]
+    speck = eye.copy().apply_translation([0, 0, 1.2])
+    clean = m.cleanup(trimesh.util.concatenate([head, *eyes, speck]))
+    assert len(clean.faces) == len(head.faces) + 2 * len(eye.faces)
+    assert clean.bounds[1][2] < 1.1
+
+
+def test_cleanup_drops_flaps_hanging_from_an_edge_of_the_body():
+    """Shape models leave them; they touch the body, and keeping them would leave it open."""
+    ball = trimesh.creation.icosphere(subdivisions=4)
+    a, b, _ = ball.faces[0]
+    tip = ball.vertices[a] * 1.05
+    faces = np.vstack([ball.faces, [a, b, len(ball.vertices)]])
+    clean = m.cleanup(trimesh.Trimesh(np.vstack([ball.vertices, tip]), faces, process=False))
+    assert clean.is_watertight and len(clean.faces) == len(ball.faces)
+
+
+def test_a_box_meets_a_triangle_only_where_they_cross():
+    """The triangle's own bounding box covers both boxes; its surface reaches one."""
+    triangle = np.array([[[0, 0, 0], [4, 0, 0], [0, 4, 0]]], dtype=float)
+    centers = np.array([[1, 1, 0], [3.5, 3.5, 0], [1, 1, 1]], dtype=float)
+    assert m._boxes_meet(centers - 0.2, centers + 0.2, triangle).tolist() == [True, False, False]
+
+
 def test_cleanup_orients_a_separate_inside_out_part():
     body = trimesh.creation.box()
     part = trimesh.creation.box((0.25, 0.25, 0.25))

@@ -51,7 +51,8 @@ class Framing(Adapter):
 class Cleanup(Adapter):
     # 2: floaters are dropped by face mask instead of split and joined (keeps textures).
     # 3: orient each retained closed component independently.
-    version = "3"
+    # 4: small parts that touch the rest are kept.
+    version = "4"
 
     def capabilities(self) -> Capabilities:
         return Capabilities(tasks=(StageType.MESH_CLEANUP,), devices=CPU)
