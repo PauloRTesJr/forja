@@ -198,6 +198,45 @@ func TestFinishedJobsLeaveTheListOneByOneOrTogether(t *testing.T) {
 }
 
 // After a restart every job that had only waited for its turn showed as failed.
+// Closing frees the slots of the jobs that ran, one after the other: a waiting job must not take
+// one, or it would count as running and end as interrupted.
+func TestAJobDoesNotTakeASlotThatClosingFreed(t *testing.T) {
+	r, _, _, _, _ := setup(t)
+	for range cap(r.slots) {
+		r.slots <- struct{}{}
+	}
+	ctx, cancel := context.WithCancelCause(context.Background())
+	a := &active{cancel: cancel, job: &library.Job{ID: "waits", Status: library.Queued}}
+	got := make(chan error, 1)
+	go func() {
+		_, err := r.slot(ctx, a)
+		got <- err
+	}()
+
+	// Close, stopped after it ended the first job and before it reached the one that waits.
+	r.mu.Lock()
+	r.closed = true
+	<-r.slots
+	for deadline := time.Now().Add(5 * time.Second); len(r.slots) < cap(r.slots); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			r.mu.Unlock()
+			t.Fatal("the waiting job never reached the free slot")
+		}
+	}
+	cancel(errClosing)
+	r.mu.Unlock()
+
+	if err := <-got; err == nil {
+		t.Error("the waiting job took the slot")
+	}
+	if s := snapshot(a).Status; s != library.Queued {
+		t.Errorf("the waiting job is %s", s)
+	}
+	if n := len(r.slots); n != cap(r.slots)-1 {
+		t.Errorf("%d of %d slots are taken; the waiting job kept one", n, cap(r.slots))
+	}
+}
+
 func TestJobsThatOnlyWaitedForTheirTurnRunAfterARestart(t *testing.T) {
 	r, fp, _, _, img := setup(t)
 	hold := make(chan struct{})
