@@ -134,6 +134,48 @@
       "sha256": "cabb0d391e25358fa48b254797c3ccaeb7e97d37a0194f40bdb446ca5e27dfb2"
     },
     {
+      "id": "kandinsky3d-texture",
+      "name": "Kandinsky3D Paint",
+      "family": "kandinsky3d-texture",
+      "tasks": [
+        "texture"
+      ],
+      "license": {
+        "spdx": "Apache-2.0",
+        "commercial": true,
+        "restrictions": []
+      },
+      "adapter_version": "1",
+      "vram_gb": 14.0,
+      "disk_gb": 34.1,
+      "rank": 7,
+      "stub": false,
+      "manifest": "engine/src/forja_engine/manifests/kandinsky3d-texture.yaml",
+      "sha256": "46534069593fbc8b5e31946806deb5394759d99e29c02f45f07320cae1400730"
+    },
+    {
+      "id": "kandinsky3d",
+      "name": "Kandinsky3D",
+      "family": "kandinsky3d",
+      "tasks": [
+        "shape"
+      ],
+      "license": {
+        "spdx": "Apache-2.0",
+        "commercial": true,
+        "restrictions": [
+          "its image encoder, Meta's DINOv3, is under the DINOv3 License: no military, weapons or other uses trade controls forbid"
+        ]
+      },
+      "adapter_version": "1",
+      "vram_gb": 16.0,
+      "disk_gb": 26.0,
+      "rank": 7,
+      "stub": false,
+      "manifest": "engine/src/forja_engine/manifests/kandinsky3d.yaml",
+      "sha256": "3f7ba5172be9dc0bb6584131328099c85db5bc255247f1e3f5c723ccca29261d"
+    },
+    {
       "id": "pixal3d-mv",
       "name": "Pixal3D multi-view",
       "family": "pixal3d",

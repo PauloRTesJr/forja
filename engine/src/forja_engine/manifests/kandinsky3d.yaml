@@ -1,0 +1,60 @@
+id: kandinsky3d
+name: Kandinsky3D
+family: kandinsky3d
+adapter: forja_kandinsky3d:KandinskyShape
+adapter_version: "1"
+tasks: [shape]
+# Below every other shape model until the bench compares them on the same references, so
+# installing it does not change what the presets pick where those run.
+rank: 7
+description: Turns the cut-out image into a detailed shape in two steps, for GPUs with 16 GB or more.
+# Estimated: environment about 8 GB (torch 2.7, compiled extensions), weights 18.0 GB.
+disk_gb: 26.0
+license:
+  spdx: Apache-2.0
+  commercial: true
+  restrictions:
+    - "its image encoder, Meta's DINOv3, is under the DINOv3 License: no military, weapons or other uses trade controls forbid"
+  url: https://github.com/ai-forever/Kandinsky3D/blob/9e93523d15308afc4dfe6a247b8640a82958b531/LICENSE
+# Upstream measured 13.4 to 14.1 GB of tensors, 15.8 to 17.9 GB with the allocator's reserve, on
+# an H100 in the placement Forja uses, and ran it on a 16 GB card; it warns that a very detailed
+# object may need more. The VRAM manager replaces it with measured peaks.
+vram_gb: 16
+requirements:
+  cuda: { status: supported, min_vram_gb: 14, dtypes: [fp16] }
+  mps: { status: unsupported }
+  cpu: { status: unsupported }
+weights:
+  hub: huggingface
+  repo: ai-forever/Kandinsky3D-geo
+  revision: a01e741b3367179a23bef6a338518fc059aca212
+  files:
+    - { path: model_index.json }
+    - { path: postprocessing_config.json }
+    - { path: image_processor/preprocessor_config.json }
+    - { path: coarse_scheduler/scheduler_config.json }
+    - { path: coarse_transformer/config.json }
+    - { path: coarse_transformer/diffusion_pytorch_model.safetensors, sha256: ef97198bea4fe8c4ffd0b57470310c88a29c569ebdc348d9006e83b52119005c, bytes: 3979798144 }
+    - { path: coarse_vae/config.json }
+    - { path: coarse_vae/diffusion_pytorch_model.safetensors, sha256: b0f8506bccade72fafd9e7ac67f54a42f7d66b72ef25e227c4248303f93636a9, bytes: 989432514 }
+    - { path: scheduler/scheduler_config.json }
+    - { path: transformer/config.json }
+    - { path: transformer/diffusion_pytorch_model.safetensors, sha256: 7c47a90c1ed626ce979557eb56c55c2ea0dd83a671c24cc49a70a8c34e71d183, bytes: 8709468776 }
+    - { path: vae/config.json }
+    - { path: vae/diffusion_pytorch_model.safetensors, sha256: 32bc8fa1e87131d7fb3f941714ff7850f03b31cbdd34adb6ab512f67522d13a4, bytes: 989653706 }
+  extra:
+    # Gated: accept the DINOv3 License on its Hugging Face page and set HF_TOKEN to install.
+    - repo: facebook/dinov3-vith16plus-pretrain-lvd1689m
+      revision: c807c9eeea853df70aec4069e6f56b28ddc82acc
+      dir: dinov3
+      files:
+        - { path: config.json }
+        - { path: preprocessor_config.json }
+        - { path: model.safetensors, sha256: 3e1d4d18b9bfa9f28fad8e9de6a783f1313532d3460efa4cd0b12521d81d1a4d, bytes: 3362432800 }
+params:
+  steps: { type: integer, default: 30, minimum: 4, maximum: 100, description: Sampling steps of the fine shape }
+  coarse_steps: { type: integer, default: 50, minimum: 10, maximum: 100, description: Sampling steps of the coarse mesh }
+  guidance_scale: { type: number, default: 3.0, minimum: 0, maximum: 10.0 }
+  coarse_guidance_scale: { type: number, default: 3.0, minimum: 0, maximum: 10.0 }
+  max_faces: { type: integer, default: 600000, minimum: 10000, maximum: 16777216, description: Simplify a denser result to this many triangles }
+  yaw_degrees: { type: number, default: 0, description: Rotate the output about Y if it faces the wrong way }

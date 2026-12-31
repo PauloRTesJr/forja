@@ -74,7 +74,7 @@ forja assets materials <asset-id> --set 1.roughness=0.3 --set 1.metallic=1
 
 `--set <index>.roughness=<0 to 1>` and `--set <index>.metallic=<0 to 1>` can be repeated; materials you do not name keep their values. `--json` prints what the core answered.
 
-- **Painted maps.** Some models (TRELLIS.2 Paint, hosted models) paint roughness and metallic themselves. Such an asset shows "This asset's roughness and metallic were painted by its model." instead of sliders, and a command that would replace the painting is refused; **Replace them…** in the app (after you confirm), or `--overwrite`, does it.
+- **Painted maps.** Some models (TRELLIS.2 Paint, Kandinsky3D Paint, hosted models) paint roughness and metallic themselves. Such an asset shows "This asset's roughness and metallic were painted by its model." instead of sliders, and a command that would replace the painting is refused; **Replace them…** in the app (after you confirm), or `--overwrite`, does it.
 - **Textures Forja can edit.** PNG and JPEG textures stored inside the GLB. An asset with KTX2 or WebP textures, or none, says why it cannot be edited.
 - **Several textures.** An asset whose materials use different base color textures lists each texture's colors in turn, numbered through; materials that share one texture share one map.
 

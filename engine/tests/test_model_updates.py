@@ -8,7 +8,7 @@ from forja_engine.registry import Registry
 
 # Bundled after 0.4.1. The engines up to it read the published catalog too, and refuse the whole
 # update over a row they do not know, recommended fal models included.
-UNLISTED = {"direct3d3", "direct3d3-texture"}
+UNLISTED = {"direct3d3", "direct3d3-texture", "kandinsky3d", "kandinsky3d-texture"}
 
 
 def test_default_catalog_covers_every_real_model() -> None:

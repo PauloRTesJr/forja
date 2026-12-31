@@ -1,0 +1,21 @@
+# Kandinsky3D's shape model (Apache-2.0), Sber: a coarse mesh, then a second model that decodes
+# 32,768 points on its surface into a fine one. Fetched at install time, never committed here;
+# its bounding volume helper (ops/libmesh/cutil_math.h) is NVIDIA's, under the CUDA EULA.
+name: kandinsky3d
+python: "3.12"
+# No mps lane: decoding and mesh repair are CUDA kernels.
+lanes: [cuda]
+# Upstream's tested torch, on Linux and Windows.
+torch_backend: { cuda: cu128 }
+upstream:
+  url: https://codeload.github.com/ai-forever/Kandinsky3D/tar.gz/9e93523d15308afc4dfe6a247b8640a82958b531
+  sha256: fb33a0c550c44bc3779fa019b3028303f3490e5333f0f072d74fe28f785a4769
+  license: Apache-2.0 AND LicenseRef-NVIDIA-CUDA-EULA
+  pythonpath: ["."]
+# Upstream's build_extensions.py. flash-attn is optional to it and publishes no Windows wheel:
+# attention falls back to PyTorch's own there.
+build:
+  - "flash-attn==2.8.3 ; sys_platform == 'linux'"
+  - flex_gemm @ git+https://github.com/JeffreyXiang/FlexGEMM.git@b1965ad0ae4bc8488d13b5280afb54439ce27359
+  - "--no-deps {upstream}/kandinsky3d/ops"
+smoke: "import torch, triton, flex_gemm, libmesh, libsparse, librope, librepair_ops, kandinsky3d; kandinsky3d.Kandinsky3DGeometryPipeline"
