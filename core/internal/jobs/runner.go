@@ -3,6 +3,7 @@
 package jobs
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -884,6 +885,12 @@ func (r *Runner) slot(ctx context.Context, a *active) (func(), error) {
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
+	}
+	// Close ends the jobs one after the other, and a slot freed by one can reach a waiting job
+	// before its own cancel does. isClosed waits for Close to have reached them all.
+	if r.isClosed() || ctx.Err() != nil {
+		<-r.slots
+		return nil, cmp.Or(ctx.Err(), errClosing)
 	}
 	r.setStatus(a, library.Running)
 	return func() { <-r.slots }, nil
