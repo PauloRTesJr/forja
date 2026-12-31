@@ -127,3 +127,89 @@ func TestACallerGivingUpIsNotTheProvidersFailure(t *testing.T) {
 		t.Fatalf("the next caller was answered with the dropped request's failure: %v", err)
 	}
 }
+
+// A model added to a hub, or a new key, replaces the provider: what the one before it said a
+// moment ago, or that it could not answer, does not hold for the new one.
+func TestAReplacedProviderIsAskedAgainAtOnce(t *testing.T) {
+	ctx := context.Background()
+	reg := provider.NewRegistry()
+	c := New(reg, memStore{}, nil, nil)
+	reg.Add(&fake{models: []engineapi.Model{{ID: "old"}}})
+	if _, err := c.Get(ctx, "local"); err != nil {
+		t.Fatal(err)
+	}
+	reg.Add(&fake{models: []engineapi.Model{{ID: "old"}, {ID: "added"}}})
+	e, err := c.Get(ctx, "local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := e.Model("added"); !ok {
+		t.Fatalf("the replaced provider's models are still served: %v", e.Models)
+	}
+
+	c = New(reg, memStore{}, nil, nil)
+	reg.Add(&fake{down: true})
+	if _, err := c.Get(ctx, "local"); err == nil {
+		t.Fatal("a provider that is down answered")
+	}
+	reg.Add(&fake{models: []engineapi.Model{{ID: "old"}}})
+	if _, err := c.Get(ctx, "local"); err != nil {
+		t.Fatalf("the new provider was answered for with the old one's failure: %v", err)
+	}
+}
+
+// late answers only once it is let go.
+type late struct {
+	*fake
+	asking, letGo chan struct{}
+}
+
+func (l *late) Models(ctx context.Context) ([]engineapi.Model, error) {
+	close(l.asking)
+	<-l.letGo
+	return l.fake.Models(ctx)
+}
+
+func TestALateAnswerOfAReplacedOrRemovedProviderIsNotRemembered(t *testing.T) {
+	ctx := context.Background()
+	for name, tc := range map[string]struct {
+		then func(*provider.Registry, *Catalog)
+		want string
+	}{
+		"replaced": {func(reg *provider.Registry, c *Catalog) {
+			reg.Add(&fake{models: []engineapi.Model{{ID: "new"}}})
+			_, _ = c.Ask(ctx, "local")
+		}, "new"},
+		"removed": {func(reg *provider.Registry, c *Catalog) {
+			reg.Remove("local")
+			c.Forget("local")
+		}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			reg, store := provider.NewRegistry(), memStore{}
+			c := New(reg, store, nil, nil)
+			old := &late{&fake{models: []engineapi.Model{{ID: "old"}}}, make(chan struct{}), make(chan struct{})}
+			reg.Add(old)
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				_, _ = c.Ask(ctx, "local")
+			}()
+			<-old.asking
+			tc.then(reg, c)
+			close(old.letGo)
+			<-done
+
+			got := ""
+			if e, ok := c.Last("local"); ok {
+				got = e.Models[0].ID
+			}
+			if got != tc.want {
+				t.Errorf("remembers %q, want %q", got, tc.want)
+			}
+			if _, saved := store["local"]; saved != (tc.want != "") {
+				t.Errorf("saved for the next start: %v", saved)
+			}
+		})
+	}
+}
