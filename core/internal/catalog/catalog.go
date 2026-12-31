@@ -27,6 +27,9 @@ type Entry struct {
 	// Live marks answers given in this session; remembered ones only describe what is
 	// installed until the provider answers again.
 	Live bool `json:"-"`
+	// from is the provider that answered. A new key or another model puts a new one in its
+	// place, and what the old one said a moment ago no longer spares asking.
+	from provider.Provider
 }
 
 // Model returns the entry's model by id.
@@ -61,8 +64,9 @@ type Catalog struct {
 }
 
 type failure struct {
-	err error
-	at  time.Time
+	err  error
+	at   time.Time
+	from provider.Provider
 }
 
 // fresh is how long an answer serves repeated questions without asking again, a failure to
@@ -98,15 +102,19 @@ func (c *Catalog) Ask(ctx context.Context, id string) (*Entry, error) {
 	}
 	info, err := p.Info(ctx)
 	if err != nil {
-		return nil, c.fail(ctx, id, fmt.Errorf("provider %s did not say what it runs: %w", id, err))
+		return nil, c.fail(ctx, p, fmt.Errorf("provider %s did not say what it runs: %w", id, err))
 	}
 	models, err := p.Models(ctx)
 	if err != nil {
-		return nil, c.fail(ctx, id, fmt.Errorf("provider %s did not list its models: %w", id, err))
+		return nil, c.fail(ctx, p, fmt.Errorf("provider %s did not list its models: %w", id, err))
 	}
 	e := &Entry{Stages: info.Stages, Unavailable: info.Unavailable, Models: models, System: info.System,
-		At: time.Now(), Live: true}
+		At: time.Now(), Live: true, from: p}
 	c.mu.Lock()
+	if !c.current(p) {
+		c.mu.Unlock()
+		return e, nil
+	}
 	prev := c.last[id]
 	c.last[id] = e
 	delete(c.failed, id)
@@ -123,13 +131,22 @@ func (c *Catalog) Ask(ctx context.Context, id string) (*Entry, error) {
 }
 
 // fail remembers that a provider could not answer, unless it was the caller who gave up.
-func (c *Catalog) fail(ctx context.Context, id string, err error) error {
+func (c *Catalog) fail(ctx context.Context, p provider.Provider, err error) error {
 	if ctx.Err() == nil {
 		c.mu.Lock()
-		c.failed[id] = failure{err, time.Now()}
+		if c.current(p) {
+			c.failed[p.ID()] = failure{err, time.Now(), p}
+		}
 		c.mu.Unlock()
 	}
 	return err
+}
+
+// current reports whether p is still the provider under its ID: one that was replaced or removed
+// while it answered does not say what runs now.
+func (c *Catalog) current(p provider.Provider) bool {
+	now, ok := c.providers.Get(p.ID())
+	return ok && now == p
 }
 
 // Get answers from memory when the provider is idle or was asked a moment ago, and asks it
@@ -139,10 +156,10 @@ func (c *Catalog) Get(ctx context.Context, id string) (*Entry, error) {
 	c.mu.Lock()
 	last, failed := c.last[id], c.failed[id]
 	c.mu.Unlock()
-	if last != nil && (c.idle(id) || (last.Live && time.Since(last.At) < fresh)) {
+	if last != nil && (c.idle(id) || (last.Live && time.Since(last.At) < fresh && c.current(last.from))) {
 		return last, nil
 	}
-	if failed.err != nil && time.Since(failed.at) < fresh {
+	if failed.err != nil && time.Since(failed.at) < fresh && c.current(failed.from) {
 		if last != nil {
 			return last, nil
 		}
