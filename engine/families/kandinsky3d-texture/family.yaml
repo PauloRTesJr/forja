@@ -1,0 +1,15 @@
+# Kandinsky3D's painter (Apache-2.0), Sber: base color, roughness and metallic on a given mesh.
+# A family apart from the shape model's: it needs none of the CUDA extensions that one compiles,
+# so it installs without the CUDA toolkit, on Windows too. Fetched at install time, never
+# committed here.
+name: kandinsky3d-texture
+python: "3.12"
+lanes: [cuda]
+# Upstream's tested torch, on Linux and Windows.
+torch_backend: { cuda: cu128 }
+upstream:
+  url: https://codeload.github.com/ai-forever/Kandinsky3D/tar.gz/9e93523d15308afc4dfe6a247b8640a82958b531
+  sha256: fb33a0c550c44bc3779fa019b3028303f3490e5333f0f072d74fe28f785a4769
+  license: Apache-2.0 AND LicenseRef-NVIDIA-CUDA-EULA
+  pythonpath: ["."]
+smoke: "import torch, embreex, forja_kandinsky3d_texture.views, forja_kandinsky3d_texture as f; f.upstream()"

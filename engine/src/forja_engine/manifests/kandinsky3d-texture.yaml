@@ -1,0 +1,45 @@
+id: kandinsky3d-texture
+name: Kandinsky3D Paint
+family: kandinsky3d-texture
+adapter: forja_kandinsky3d_texture:KandinskyTexture
+adapter_version: "1"
+tasks: [texture]
+# Below the other painters until the bench compares them on the same references, so installing
+# it does not change what the presets pick where those run.
+rank: 7
+description: Paints the low-poly mesh from the reference, with base color, roughness and metallic maps, on a 12 GB GPU too.
+# Estimated: environment about 7 GB (torch 2.7), weights 27.1 GB.
+disk_gb: 34.1
+license:
+  spdx: Apache-2.0
+  commercial: true
+  restrictions: []
+  url: https://huggingface.co/ai-forever/Kandinsky3D-tex/blob/2dfe28d9346aa33184d0e73b3971548b7834427e/LICENSE
+# Estimated: the 11.9 GB denoiser plus what it works on. Upstream measured 22.9 GB, with that
+# denoiser still on the GPU while the views are decoded, and 10.3 GB moving it piece by piece.
+# The VRAM manager replaces it with measured peaks.
+vram_gb: 14
+requirements:
+  cuda: { status: supported, min_vram_gb: 10, dtypes: [bf16] }
+  mps: { status: unsupported }
+  cpu: { status: unsupported }
+weights:
+  hub: huggingface
+  repo: ai-forever/Kandinsky3D-tex
+  revision: 2dfe28d9346aa33184d0e73b3971548b7834427e
+  files:
+    - { path: model_index.json }
+    - { path: scheduler/scheduler_config.json }
+    - { path: transformer/config.json }
+    - { path: transformer/diffusion_pytorch_model.safetensors.index.json }
+    - { path: transformer/diffusion_pytorch_model-00001-of-00003.safetensors, sha256: 48eda91ab6a04494cb026ac2118dc8bd489613682f5af556fc8571349c5d5aeb, bytes: 9785993464 }
+    - { path: transformer/diffusion_pytorch_model-00002-of-00003.safetensors, sha256: 6816f438b81ff5fcf3f23d9128c3007dd7a4be90922392bfcf23f0566697b761, bytes: 9969468688 }
+    - { path: transformer/diffusion_pytorch_model-00003-of-00003.safetensors, sha256: 47ea103b7110e02e9cc746d5eb5abfd03b32f62b5240e7c5d2737460522cc257, bytes: 5725252072 }
+    - { path: vae/config.json }
+    - { path: vae/diffusion_pytorch_model.safetensors, sha256: 6bde7758874040dfde6813bbb354c58a24dd5549491b179a968d3afd93610ad2, bytes: 1624435492 }
+params:
+  steps: { type: integer, default: 20, minimum: 4, maximum: 50 }
+  guidance_scale: { type: number, default: 2.5, minimum: 1.0, maximum: 10.0, description: How closely the color follows the reference }
+  material_guidance_scale: { type: number, default: 1.5, minimum: 1.0, maximum: 10.0, description: How closely roughness and metallic follow it }
+  texture_size: { type: integer, default: 2048, enum: [1024, 2048, 4096] }
+  yaw_degrees: { type: number, default: 0, description: Rotate before painting so the front view matches the image }

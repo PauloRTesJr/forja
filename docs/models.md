@@ -20,11 +20,13 @@ For local updates, install an engine with `forja-engine check-catalog` support o
 | TRELLIS.2 | `trellis2` | Shape | MIT⁴ | 24 GB (needs 24) | 16.1 GB | NVIDIA⁵ |
 | TripoSG | `triposg` | Shape | MIT | 8 GB (needs 8) | 12.5 GB | NVIDIA |
 | Direct3D-V3 1.1 | `direct3d3` | Shape | MIT and Tencent FlashVDM⁶ | 12 GB⁷ (needs 10) | 48.3 GB | NVIDIA, Linux⁵ |
+| Kandinsky3D | `kandinsky3d` | Shape | Apache-2.0⁸ | 16 GB (needs 14) | 26.0 GB | NVIDIA⁹ |
 | Pixal3D multi-view | `pixal3d-mv` | Shape, from the front plus side and back views | MIT⁴ | 18 GB (needs 10) | 18.8 GB | NVIDIA, Linux⁵ |
 | Hunyuan3D-2mv (turbo) | `hunyuan3d2-mv` | Shape, from the front plus side and back views | Tencent Hunyuan 3D 2.0 Community² | 6 GB (needs 6) | 5.0 GB | NVIDIA, Apple Silicon (experimental: [macOS](macos.md)) |
 | TRELLIS.2 Paint | `trellis2-texture` | Texture (base color, roughness, metallic) | MIT⁴ | 24 GB (needs 24) | 8.0 GB | NVIDIA⁵ |
 | Hunyuan3D-2 Paint (turbo) | `hunyuan3d2-paint` | Texture (base color) | Tencent Hunyuan 3D 2.0 Community² | 12.5 GB (needs 10) | 23.1 GB | NVIDIA |
 | Direct3D-V3 Paint | `direct3d3-texture` | Texture (base color) | MIT⁶ | 12 GB⁷ (needs 10) | 9.7 GB | NVIDIA, Linux⁵ |
+| Kandinsky3D Paint | `kandinsky3d-texture` | Texture (base color, roughness, metallic) | Apache-2.0 | 14 GB⁹ (needs 10) | 34.1 GB | NVIDIA |
 | SkinTokens (TokenRig) | `skintokens` | Rig ([rigging](rigging.md)) | MIT | 14 GB (needs 14) | 8.1 GB | NVIDIA |
 | UniRig | `unirig` | Rig ([rigging](rigging.md)) | MIT³ | 8.7 GB (needs 8) | 10.7 GB | NVIDIA |
 
@@ -37,6 +39,10 @@ Within a stage, the list runs from the highest-ranked model down: a job gets the
 5. Upstream tests these on Linux. Their CUDA extensions are built at install; Pixal3D's NATTEN does not build on Windows, so Forja does not offer to install Pixal3D there: a Windows computer sends it to a Linux one ([sharing](sharing.md), [cloud](cloud.md)). Disk figures are estimates until measured.
 6. Direct3D-V3 refines a coarse mesh from its companion VecShape, which carries code under Tencent's FlashVDM license: the shape model has the limits of note 2. The paint model does not use VecShape. Both read the image with Meta's DINOv3 ViT-H+, under the terms of note 4 and gated on [its own page](https://huggingface.co/facebook/dinov3-vith16plus-pretrain-lvd1689m).
 7. An estimate: upstream publishes no figure and Forja has not measured one yet. Loading the shape model reads a 15 GB file into system RAM, so plan for 32 GB of it. Its upstream first turns the image into a normal map with a model licensed for research only; Forja leaves that step out, which upstream supports.
+8. Its image encoder is Meta's DINOv3 ViT-H+, under the terms of note 4 and gated on [its own page](https://huggingface.co/facebook/dinov3-vith16plus-pretrain-lvd1689m). Its upstream tree, fetched at install time, carries one NVIDIA source file under the CUDA EULA.
+9. Neither Kandinsky3D model has run in Forja on a GPU yet. The shape figure is what upstream measured with each model on the GPU for its own step; upstream tested it on Linux and on Windows with a 16 GB card, and warns that a very detailed object may need more. Its CUDA extensions are built at install. The paint figure is an estimate. Loaded into system RAM, the shape models take about 16 GB and the painter about 14 GB, so plan for a computer with 32 GB.
+
+Kandinsky3D Paint needs neither Blender nor the CUDA toolkit: Forja ray casts the six geometry views upstream renders in Blender, and takes the denoiser off the GPU before the views are decoded, which upstream's own offload does not. With less than 14 GB for models it moves the denoiser to the GPU one block at a time, slower.
 
 Hunyuan3D-2 Paint draws its six views at 512 px, so Forja enlarges each 4x with Real-ESRGAN (BSD-3-Clause, a 67 MB file fetched with the model) before baking them, and seeds the painting with the job's seed, so a different seed gives a different texture. A model installed before the upscaler was added keeps working and paints unsharpened, with a note on the job, until you repair it on the Models screen; the `upscale` parameter turns the sharpening off.
 
