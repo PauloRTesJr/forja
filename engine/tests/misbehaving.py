@@ -4,9 +4,11 @@ Workers import them by name, so tests put this folder on PYTHONPATH (the `misbeh
 """
 
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 from forja_engine.sdk import (
     Adapter,
@@ -43,6 +45,21 @@ def write_manifests(folder: Path) -> Path:
 def die(*_: object) -> None:
     """Stands in for a built-in stage whose native code takes its process down."""
     os._exit(3)
+
+
+def never_ends(_task: str, ctx: dict[str, Any], *_: object) -> None:
+    """Stands in for a built-in stage that hangs with a program of its own open, as Blender is.
+    `pids` in its folder names both processes."""
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+    pids = Path(ctx["out_dir"]) / "pids"
+    pids.with_suffix(".tmp").write_text(f"{os.getpid()} {child.pid}", encoding="utf-8")
+    pids.with_suffix(".tmp").rename(pids)
+    time.sleep(120)
+
+
+def nap(seconds: float) -> int:
+    time.sleep(seconds)
+    return os.getpid()
 
 
 def _done(ctx: StageContext) -> list[StageOutput]:

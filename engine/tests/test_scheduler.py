@@ -4,6 +4,7 @@ import time
 from concurrent.futures.process import BrokenProcessPool
 
 import misbehaving
+import psutil
 import pytest
 from PIL import Image
 
@@ -83,12 +84,12 @@ def _framing(tmp_path, name: str) -> StageContext:
     return StageContext(name, StageType.FRAMING, [StageInput(src, ArtifactKind.IMAGE_PNG, "h")], {}, 0, out)
 
 
-async def test_a_process_pool_broken_by_one_stage_still_runs_the_next(tmp_path):
+async def test_a_cpu_process_that_dies_leaves_the_next_stage_running(tmp_path):
     """A pool process that dies used to fail every later built-in stage until the engine restarted."""
     s = scheduler.Scheduler({"cpu": 1 << 30}, cpu_workers=1)
     try:
         with pytest.raises(BrokenProcessPool):
-            await asyncio.get_running_loop().run_in_executor(s.pool, misbehaving.die)
+            await s.pool.run(misbehaving.die)
         result = await s.submit("r/next", _framing(tmp_path, "next"), None, BATCH, lambda a, b: None)
         assert result["outputs"][0]["kind"] == "image/png"
     finally:
@@ -106,6 +107,60 @@ async def test_a_builtin_stage_whose_process_dies_fails_with_words_and_frees_the
         assert result["outputs"]
     finally:
         await s.stop()
+
+
+async def _hang(s: scheduler.Scheduler, tmp_path, monkeypatch) -> tuple[asyncio.Task, list[psutil.Process]]:
+    """A built-in stage that never ends, once it and the program it started are running."""
+    monkeypatch.setattr(scheduler, "_run_builtin", misbehaving.never_ends)
+    ctx = _framing(tmp_path, "hangs")
+    stage = asyncio.create_task(s.submit("r/hangs", ctx, None, BATCH, lambda a, b: None))
+    pids = ctx.out_dir / "pids"
+    await _until(lambda: pids.exists() or stage.done())
+    return stage, [psutil.Process(int(pid)) for pid in pids.read_text(encoding="utf-8").split()]
+
+
+async def test_cancelling_a_cpu_stage_ends_its_process_and_no_other(tmp_path, monkeypatch):
+    """A cancel only reached stages still waiting for a process: one already running went on to its
+    end, Blender included, holding a processor for a job that was gone."""
+    s = scheduler.Scheduler({"cpu": 1 << 30}, cpu_workers=2)
+    try:
+        other = await s.pool.run(misbehaving.nap, 0)
+        beside = asyncio.create_task(s.pool.run(misbehaving.nap, 3))
+        await asyncio.sleep(0)
+        stage, processes = await _hang(s, tmp_path, monkeypatch)
+        await s.cancel("r/hangs")
+        with pytest.raises(StageFailed) as failed:
+            await asyncio.wait_for(stage, 10)
+        assert failed.value.cancelled
+        assert len(processes) == 2 and not psutil.wait_procs(processes, timeout=10)[1]
+        assert await beside == other
+    finally:
+        await s.stop()
+
+
+async def test_a_cpu_stage_past_its_limit_is_stopped_once_and_says_so(tmp_path, monkeypatch):
+    s = scheduler.Scheduler({"cpu": 1 << 30}, cpu_workers=1, cpu_stage_seconds=3)
+    try:
+        with monkeypatch.context() as patched:
+            stage, processes = await _hang(s, tmp_path, patched)
+            started = time.monotonic()
+            with pytest.raises(StageFailed, match=r"stopped after 0\.05 minutes") as failed:
+                await asyncio.wait_for(stage, 20)
+        assert not failed.value.cancelled and time.monotonic() - started < 5  # not tried again
+        assert not psutil.wait_procs(processes, timeout=10)[1]
+        result = await s.submit("r/next", _framing(tmp_path, "next"), None, BATCH, lambda a, b: None)
+        assert result["outputs"]
+    finally:
+        await s.stop()
+
+
+async def test_stopping_the_engine_ends_a_running_cpu_stage(tmp_path, monkeypatch):
+    s = scheduler.Scheduler({"cpu": 1 << 30}, cpu_workers=1)
+    stage, processes = await _hang(s, tmp_path, monkeypatch)
+    await s.stop()
+    assert not psutil.wait_procs(processes, timeout=10)[1]
+    with pytest.raises(StageFailed):
+        await asyncio.wait_for(stage, 10)
 
 
 def _model(adapter: str) -> Manifest:

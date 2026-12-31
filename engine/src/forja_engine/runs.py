@@ -310,14 +310,13 @@ class RunManager:
         self, result: dict[str, Any], outputs: list[dict[str, Any]], device: str
     ) -> dict[str, Any]:
         """A measured stage's metrics: what the scheduler sampled, and its meshes' stats."""
-        loop = asyncio.get_running_loop()
         started = time.perf_counter()
         stats = []
         for out in outputs:
             if out["kind"] != ArtifactKind.MESH_GLB:
                 continue
             path = str(self.store.path(out["hash"]))
-            found = await loop.run_in_executor(self.scheduler.pool, mesh_ops.file_stats, path)
+            found = await self.scheduler.pool.run(mesh_ops.file_stats, path)
             if found is not None:
                 stats.append({"hash": out["hash"], **found})
         return {

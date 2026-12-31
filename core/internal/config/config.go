@@ -49,8 +49,10 @@ type Engine struct {
 	VRAMReserveGB     float64  `toml:"vram_reserve_gb" json:"vram_reserve_gb"`
 	FitMode           string   `toml:"fit_mode" json:"fit_mode"`
 	FairnessCap       int64    `toml:"fairness_cap" json:"fairness_cap"`
-	StartTimeout      string   `toml:"start_timeout" json:"start_timeout"`
-	ManifestDirs      []string `toml:"manifest_dirs" json:"manifest_dirs"`
+	// CPUStageLimitMinutes stops a built-in CPU stage that runs longer; 0 never does.
+	CPUStageLimitMinutes int64    `toml:"cpu_stage_limit_minutes" json:"cpu_stage_limit_minutes"`
+	StartTimeout         string   `toml:"start_timeout" json:"start_timeout"`
+	ManifestDirs         []string `toml:"manifest_dirs" json:"manifest_dirs"`
 	// Share serves this machine's engine to other computers on the network, over TLS.
 	Share     bool  `toml:"share" json:"share"`
 	SharePort int64 `toml:"share_port" json:"share_port"`
@@ -347,6 +349,9 @@ func merge(dst, src map[string]any, layer, prefix string, sources map[string]str
 func (c *Config) validate() error {
 	if c.Engine.IdleUnloadMinutes < 0 {
 		return fmt.Errorf("engine.idle_unload_minutes: %d is below 0; use 0 to never unload", c.Engine.IdleUnloadMinutes)
+	}
+	if c.Engine.CPUStageLimitMinutes < 0 {
+		return fmt.Errorf("engine.cpu_stage_limit_minutes: %d is below 0; use 0 for no limit", c.Engine.CPUStageLimitMinutes)
 	}
 	if v := c.Engine.VRAMReserveGB; v < 0 || math.IsNaN(v) || math.IsInf(v, 0) {
 		return fmt.Errorf("engine.vram_reserve_gb: %v is not a number of 0 or more", v)

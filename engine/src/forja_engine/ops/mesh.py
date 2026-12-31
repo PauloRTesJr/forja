@@ -132,7 +132,12 @@ def _as_scene(mesh: trimesh.Trimesh | trimesh.Scene) -> trimesh.Scene:
 
 
 def cleanup(mesh: trimesh.Trimesh, min_component_ratio: float = 0.01) -> trimesh.Trimesh:
-    """Drop floaters, merge duplicate vertices, drop degenerate faces, make normals consistent."""
+    """Drop floaters, merge duplicate vertices, drop degenerate faces, make normals consistent.
+
+    A floater is a part that is small next to the largest one and whose bounding box reaches no
+    kept part: eyes, buttons and buckles are just as small, but sit on the body. A small part
+    that hangs from an edge of the body is no object either: it is a flap, and goes too.
+    """
     mesh = mesh.copy()
     mesh.merge_vertices()  # keeps UV seams, so a textured mesh keeps its texture
     mesh.update_faces(mesh.nondegenerate_faces())
@@ -147,6 +152,15 @@ def cleanup(mesh: trimesh.Trimesh, min_component_ratio: float = 0.01) -> trimesh
     if len(labels) and labels.max() > 0:
         areas = np.bincount(labels, weights=welded.area_faces)
         parts = areas >= areas.max() * min_component_ratio
+        if not parts.all():
+            body = parts[labels]
+            edges = np.asarray(welded.faces_unique_edges)
+            of_body = np.zeros(len(welded.edges_unique), dtype=bool)
+            of_body[edges[body]] = True
+            small = ~parts
+            small[labels[of_body[edges].any(axis=1)]] = False
+            lo, hi = _part_bounds(welded, labels, len(areas))
+            parts[small] = _boxes_meet(lo[small], hi[small], np.asarray(welded.triangles)[body])
         multibody = bool(np.count_nonzero(parts) > 1)
         keep = parts[labels]
         mesh.update_faces(keep)
@@ -161,6 +175,55 @@ def cleanup(mesh: trimesh.Trimesh, min_component_ratio: float = 0.01) -> trimesh
         faces[flipped] = faces[flipped, ::-1]
         mesh.faces = faces
     return mesh
+
+
+def _part_bounds(
+    mesh: trimesh.Trimesh, labels: NDArray[np.int64], count: int
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """The corners of each part's bounding box, given every face's part."""
+    lo, hi = np.full((count, 3), np.inf), np.full((count, 3), -np.inf)
+    triangles = np.asarray(mesh.triangles)
+    np.minimum.at(lo, labels, triangles.min(axis=1))
+    np.maximum.at(hi, labels, triangles.max(axis=1))
+    return lo, hi
+
+
+def _boxes_meet(
+    lo: NDArray[np.float64], hi: NDArray[np.float64], triangles: NDArray[np.float64], chunk: int = 1 << 15
+) -> NDArray[np.bool_]:
+    """For each axis-aligned box, whether any of the triangles crosses it."""
+    # Sorted along the longest axis, only a slice of the triangles can reach a given box.
+    axis = int(np.argmax(np.ptp(triangles.reshape(-1, 3), axis=0)))
+    triangles = triangles[np.argsort(triangles[:, :, axis].min(axis=1))]
+    tri_lo, tri_hi = triangles.min(axis=1), triangles.max(axis=1)
+    widest = float(np.max((tri_hi - tri_lo)[:, axis]))
+    first = np.searchsorted(tri_lo[:, axis], lo[:, axis] - widest, side="left")
+    last = np.searchsorted(tri_lo[:, axis], hi[:, axis], side="right")
+    met = np.zeros(len(lo), dtype=bool)
+    for i in range(len(lo)):
+        center, half = (lo[i] + hi[i]) / 2, (hi[i] - lo[i]) / 2
+        for start in range(first[i], last[i], chunk):
+            part = slice(start, min(start + chunk, last[i]))
+            near = ((tri_lo[part] <= hi[i]) & (tri_hi[part] >= lo[i])).all(axis=1)
+            if near.any() and _any_crosses(triangles[part][near] - center, half):
+                met[i] = True
+                break
+    return met
+
+
+def _any_crosses(triangles: NDArray[np.float64], half: NDArray[np.float64]) -> bool:
+    """Separating-axis test of triangles against a box centered on the origin; their own
+    bounding boxes already overlap it."""
+    edges = np.roll(triangles, -1, axis=1) - triangles
+    normals = np.cross(edges[:, 0], edges[:, 1])
+    crosses = np.abs((normals * triangles[:, 0]).sum(axis=1)) <= np.abs(normals) @ half
+    for unit in np.eye(3):
+        for k in range(3):
+            line = np.cross(unit, edges[:, k])
+            along = np.einsum("ijk,ik->ij", triangles, line)
+            reach = np.abs(line) @ half
+            crosses &= (along.min(axis=1) <= reach) & (along.max(axis=1) >= -reach)
+    return bool(crosses.any())
 
 
 def decimate(mesh: trimesh.Trimesh, target_tris: int) -> trimesh.Trimesh:

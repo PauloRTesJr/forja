@@ -41,6 +41,8 @@ class EngineConfig:
     fit_mode: FitMode = FitMode.FIT_FIRST
     vram_reserve_bytes: int = 1 * GB
     idle_unload_seconds: float = 15 * 60
+    # Longer than the time Blender gets (ops/blender_mesh.py); 0 means no limit.
+    cpu_stage_seconds: float = 60 * 60
     fairness_cap: int = 8
     max_upload_bytes: int = 2 * GB
     manifest_dirs: list[Path] = field(default_factory=list)
@@ -93,7 +95,11 @@ def create_app(cfg: EngineConfig) -> FastAPI:
     registry = load_registry()
     budgets = {d.id: max(0, d.vram_bytes - cfg.vram_reserve_bytes) for d in report.devices}
     scheduler = Scheduler(
-        budgets, fit_mode=cfg.fit_mode, fairness_cap=cfg.fairness_cap, in_process=cfg.in_process_models
+        budgets,
+        fit_mode=cfg.fit_mode,
+        fairness_cap=cfg.fairness_cap,
+        in_process=cfg.in_process_models,
+        cpu_stage_seconds=cfg.cpu_stage_seconds,
     )
     runs = RunManager(store, registry, scheduler)
     last_activity = [time.monotonic()]

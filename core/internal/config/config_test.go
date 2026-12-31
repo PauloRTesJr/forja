@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -63,6 +64,20 @@ func TestLayersOverrideInOrder(t *testing.T) {
 	}
 	if l.Project.Name != "MyGame" || l.Project.ExportDir != "Assets/Generated" || l.Project.Root != proj {
 		t.Errorf("project section: %+v", l.Project)
+	}
+}
+
+func TestTheCPUStageLimitIsAnHourUnlessSet(t *testing.T) {
+	dir := isolate(t)
+	l, err := Load("", nil)
+	if err != nil || l.Engine.CPUStageLimitMinutes != 60 {
+		t.Fatalf("default limit %d, %v", l.Engine.CPUStageLimitMinutes, err)
+	}
+	user := filepath.Join(dir, "user")
+	os.MkdirAll(user, 0o755)
+	os.WriteFile(filepath.Join(user, "config.toml"), []byte("[engine]\ncpu_stage_limit_minutes = -1\n"), 0o644)
+	if _, err := Load("", nil); err == nil || !strings.Contains(err.Error(), "cpu_stage_limit_minutes") {
+		t.Fatalf("a negative limit: %v", err)
 	}
 }
 

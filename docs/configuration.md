@@ -52,6 +52,7 @@ data_dir = "D:/Forja"                 # library, environments and weights
 [engine]
 command = ["forja-engine"]            # how to start the local engine
 manifest_dirs = ["D:/forja-models/mymodel"]  # model packages and manifest folders
+cpu_stage_limit_minutes = 60           # stop a built-in CPU stage that runs longer; 0 never does
 share = false                          # forja share on / off
 share_port = 7861
 
